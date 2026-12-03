@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/lib/auth/sign-out";
+import { getUnreadLinks } from "./notification-actions";
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
 import {
   HomeIcon,
@@ -14,6 +15,7 @@ import {
   LogoutIcon,
   TicketIcon,
   HelpCircleIcon,
+  PinIcon,
 } from "@/components/icons";
 
 type IconComponent = (props: { className?: string }) => React.ReactElement;
@@ -27,8 +29,18 @@ type IconComponent = (props: { className?: string }) => React.ReactElement;
 // used for nav entries that front more than one underlying permission-gated resource (e.g. the
 // unified Requests queue, which needs it.tickets.read OR it.onboarding.read).
 type Permission = string | string[];
-type NavChild = { href: string; label: string; permission?: Permission };
-type NavLeaf = { type: "link"; href: string; label: string; icon: IconComponent; permission?: Permission };
+// `match`: other pages that belong to this entry (reached from it, with no entry of their own):
+// a path prefix, or a pattern for pages deeper inside another section.
+type Matcher = string | RegExp;
+type NavChild = { href: string; label: string; permission?: Permission; match?: Matcher[] };
+type NavLeaf = {
+  type: "link";
+  href: string;
+  label: string;
+  icon: IconComponent;
+  permission?: Permission;
+  match?: Matcher[];
+};
 type NavGroup = {
   type: "group";
   label: string;
@@ -43,14 +55,32 @@ type NavEntry = NavLeaf | NavGroup;
 const EXPAND_DELAY_MS = 100;
 const COLLAPSE_DELAY_MS = 200;
 const PERMISSION_CHECK_MS = 10_000; // at most one live permission check per 10 seconds
+const UNREAD_POLL_MS = 30_000; // same pace as the notification bell
+
+// Red count for unread notifications on a menu entry.
+function UnreadPill({ count }: { count: number }) {
+  return (
+    <span className="ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-red-50 px-1.5 text-[10px] font-semibold tabular-nums leading-none text-red-600 ring-1 ring-inset ring-red-200">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 export function Sidebar({
   permissions,
   homePath,
+  unreadLinks: initialUnreadLinks = [],
+  pinned: initialPinned = false,
 }: {
   permissions: string[];
   homePath: string;
+  // Links of the person's unread notifications (notification-actions.ts getUnreadLinks).
+  unreadLinks?: string[];
+  // Kept open instead of opening on hover (the pin at the top; cookie "sidebar_pinned").
+  pinned?: boolean;
 }) {
+  const [pinned, setPinned] = useState(initialPinned);
+  const [unreadLinks, setUnreadLinks] = useState(initialUnreadLinks);
   // The layout (and so these props) is not re-rendered on client-side navigation, so after an
   // admin changes this person's role or its permissions the sidebar would stay as it was until
   // a full reload. Re-check now and then: after navigating, and when the tab comes back into view.
@@ -71,6 +101,26 @@ export function Sidebar({
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () =>
+      getUnreadLinks()
+        .then((links) => {
+          if (!cancelled) setUnreadLinks(links);
+        })
+        .catch(() => {});
+    const timer = setInterval(refresh, UNREAD_POLL_MS);
+    window.addEventListener("notifications:changed", refresh);
+    // Opening a notification lands on its page: catch up a moment later (it's read by then).
+    const soon = setTimeout(refresh, 1_500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      clearTimeout(soon);
+      window.removeEventListener("notifications:changed", refresh);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,19 +157,28 @@ export function Sidebar({
     timeoutRef.current = setTimeout(() => setExpandedByHover(false), COLLAPSE_DELAY_MS);
   }
 
-  const collapsed = !expandedByHover;
+  const collapsed = !pinned && !expandedByHover;
+
+  function togglePinned() {
+    const next = !pinned;
+    setPinned(next);
+    // A year; only this browser. Unpinning goes back to opening on hover.
+    document.cookie = `sidebar_pinned=${next ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  }
 
   const allBaseItems: NavLeaf[] = [
     { type: "link", href: effectiveHomePath, label: "Home", icon: HomeIcon },
     { type: "link", href: "/profile", label: "My Profile", icon: UserIcon },
     { type: "link", href: "/requests", label: "My Requests", icon: TicketIcon },
-    // Clearance lines and asset returns the IT Team Lead hands out; only IT staff can get them.
+    // Everything assigned to me in IT: tickets, ticket tasks, on/offboarding tasks and the
+    // clearance lines / asset returns the IT Team Lead hands out. Only IT staff get work.
     {
       type: "link",
-      href: "/hr/clearance/tasks",
+      href: "/it/my-work",
       label: "My Tasks",
       icon: TicketIcon,
-      permission: "it.tickets.update",
+      permission: ["it.tickets.read", "it.tickets.update", "it.onboarding.read", "it.onboarding.update", "it.onboarding.assign"],
+      match: [/^\/it\/onboarding\/[^/]+\/tasks\//, /^\/it\/tickets\/[^/]+\/tasks\//, "/hr/clearance/tasks"],
     },
     {
       type: "link",
@@ -155,6 +214,9 @@ export function Sidebar({
           href: "/hr/onboarding",
           label: "Onboarding",
           permission: ["hr.onboarding.create", "it.onboarding.read"],
+          // Onboarding notifications link to the IT request page; for HR, this is where it lives.
+          // (IT staff who also see Requests get it there: same-module entries win a tie.)
+          match: ["/it/onboarding"],
         },
         // One entry for the whole clearance flow: the page shows Requests, To sign, Signers and
         // My tasks as cards, each only with its own permission. Not hr.clearance.sign: every role
@@ -163,6 +225,7 @@ export function Sidebar({
           href: "/hr/clearance-home",
           label: "Clearance",
           permission: ["hr.clearance.read_all", "clearance:is_signer"],
+          match: ["/hr/clearance", "/hr/clearance-requests", "/hr/admin/clearance-signers"],
         },
         {
           href: "/hr/feedback/anonymous",
@@ -187,17 +250,13 @@ export function Sidebar({
       icon: BuildingIcon,
       children: [
         { href: "/it/dashboard", label: "Dashboard", permission: "it.tickets.read" },
-        {
-          href: "/it/my-work",
-          label: "My Tasks",
-          permission: ["it.tickets.read", "it.tickets.update", "it.onboarding.read", "it.onboarding.update", "it.onboarding.assign"],
-        },
         // Unified queue: tickets + onboarding/offboarding/replacement in one list, filterable by
         // type (replaces the separate Ticket Queue / Onboarding / Offboarding entries).
         {
           href: "/it/requests",
           label: "Requests",
           permission: ["it.tickets.read", "it.onboarding.read"],
+          match: ["/it/tickets", "/it/onboarding"],
         },
         { href: "/it/reports", label: "Reports", permission: "it.tickets.read" },
         {
@@ -211,8 +270,8 @@ export function Sidebar({
           permission: "it.manage_role_permissions",
         },
         // Inventory track (Talha)
-        { href: "/it/inventory", label: "Asset Register", permission: "it.assets.read" },
-        { href: "/it/inventory/stock", label: "Stock", permission: "it.stock.read" },
+        { href: "/it/inventory", label: "Fixed Assets", permission: "it.assets.read" },
+        { href: "/it/inventory/stock", label: "Consumables", permission: "it.stock.read" },
         {
           href: "/it/inventory/settings",
           label: "Inventory Settings",
@@ -268,32 +327,72 @@ export function Sidebar({
     return href.split("#")[0];
   }
 
-  function isEntryActive(entry: NavEntry) {
-    if (entry.type === "link") {
-      const path = hrefPath(entry.href);
-      return pathname === path || pathname.startsWith(`${path}/`);
+  // Which menu entry a page belongs to: the closest one, so /it/inventory/stock is Stock, not
+  // Asset Register as well. A prefix scores its length; a pattern (a page deeper inside another
+  // section, e.g. a task page that belongs to My Tasks) beats any prefix. On a tie, the entry in
+  // the same module as the page wins (/it/... → IT Management before HR Management).
+  const allEntries: NavEntry[] = [...baseItems, ...moduleSections];
+  const targets = allEntries.flatMap((entry) =>
+    entry.type === "link"
+      ? [{ href: entry.href, match: entry.match }]
+      : entry.children.map((child) => ({ href: child.href, match: child.match })),
+  );
+  function entryFor(rawPath: string) {
+    const path = rawPath.split(/[?#]/)[0];
+    const section = path.split("/")[1];
+    let best: string | undefined;
+    let bestScore = -1;
+    for (const t of targets) {
+      const own = hrefPath(t.href);
+      const scoreOf = (m: Matcher) =>
+        typeof m === "string"
+          ? path === m || path.startsWith(`${m}/`)
+            ? m.length
+            : -1
+          : m.test(path)
+            ? 1000
+            : -1;
+      let score = Math.max(scoreOf(own), ...(t.match ?? []).map(scoreOf));
+      if (score >= 0 && own.split("/")[1] === section) score += 0.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t.href;
+      }
     }
-    return entry.children.some((child) => {
-      const path = hrefPath(child.href);
-      return pathname === path || pathname.startsWith(`${path}/`);
-    });
+    return best;
+  }
+  const activeHref = entryFor(pathname);
+
+  // Unread notifications per entry, by where each one's link goes.
+  const unreadByHref = new Map<string, number>();
+  for (const link of unreadLinks) {
+    const href = entryFor(link);
+    if (href) unreadByHref.set(href, (unreadByHref.get(href) ?? 0) + 1);
+  }
+  const unreadFor = (entry: NavEntry) =>
+    entry.type === "link"
+      ? (unreadByHref.get(entry.href) ?? 0)
+      : entry.children.reduce((sum, c) => sum + (unreadByHref.get(c.href) ?? 0), 0);
+
+  function isEntryActive(entry: NavEntry) {
+    if (entry.type === "link") return entry.href === activeHref;
+    return entry.children.some((child) => child.href === activeHref);
   }
 
   const allGroupLabels = [...baseItems, ...adminCentreItems]
     .filter((entry): entry is NavGroup => entry.type === "group")
     .map((entry) => entry.label);
 
+  const activeGroup = allEntries.find((e): e is NavGroup => e.type === "group" && isEntryActive(e))?.label;
   const [expanded, setExpanded] = useState<Set<string>>(
-    () =>
-      new Set(
-        allGroupLabels.filter((label) => {
-          const entry = [...baseItems, ...adminCentreItems].find(
-            (e) => e.type === "group" && e.label === label,
-          );
-          return entry ? isEntryActive(entry) : false;
-        }),
-      ),
+    () => new Set(allGroupLabels.filter((label) => label === activeGroup)),
   );
+  // Reached a page from a link inside another page: open its group too (others stay as they are).
+  const [openedFor, setOpenedFor] = useState(activeGroup);
+  if (activeGroup !== openedFor) {
+    setOpenedFor(activeGroup);
+    if (activeGroup && !expanded.has(activeGroup)) setExpanded(new Set(expanded).add(activeGroup));
+  }
 
   function toggleGroup(label: string) {
     setExpanded((prev) => {
@@ -307,14 +406,19 @@ export function Sidebar({
   function renderEntry(entry: NavEntry) {
     const active = isEntryActive(entry);
     const ItemIcon = entry.icon;
+    const unread = unreadFor(entry);
+    const unreadLabel = unread ? `, ${unread} unread notification${unread === 1 ? "" : "s"}` : "";
 
     if (entry.type === "link") {
       return (
         <Link
           key={entry.href}
           href={entry.href}
-          title={collapsed ? entry.label : undefined}
-          className={`flex w-fit items-center rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+          title={collapsed ? `${entry.label}${unreadLabel}` : undefined}
+          aria-label={unread ? `${entry.label}${unreadLabel}` : undefined}
+          className={`flex items-center rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+            collapsed ? "w-fit" : "w-full"
+          } ${
             collapsed ? "gap-0" : "gap-3"
           } ${
             active
@@ -322,7 +426,12 @@ export function Sidebar({
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           }`}
         >
-          <ItemIcon className="h-4 w-4 shrink-0" />
+          <span className="relative shrink-0">
+            <ItemIcon className="h-4 w-4" />
+            {unread > 0 && collapsed && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />
+            )}
+          </span>
           <span
             className={`overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-150 ${
               collapsed ? "max-w-0 opacity-0" : "max-w-40 opacity-100"
@@ -330,6 +439,7 @@ export function Sidebar({
           >
             {entry.label}
           </span>
+          {unread > 0 && !collapsed && <UnreadPill count={unread} />}
         </Link>
       );
     }
@@ -342,7 +452,8 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => toggleGroup(entry.label)}
-          title={collapsed ? entry.label : undefined}
+          title={collapsed ? `${entry.label}${unreadLabel}` : undefined}
+          aria-label={unread ? `${entry.label}${unreadLabel}` : undefined}
           className={`flex items-center rounded-full px-3 py-2 text-left text-sm font-medium transition-colors ${
             collapsed ? "w-fit gap-0" : "w-full gap-3"
           } ${
@@ -351,7 +462,12 @@ export function Sidebar({
               : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           }`}
         >
-          <ItemIcon className="h-4 w-4 shrink-0" />
+          <span className="relative shrink-0">
+            <ItemIcon className="h-4 w-4" />
+            {unread > 0 && collapsed && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />
+            )}
+          </span>
           <span
             className={`overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-150 ${
               collapsed ? "max-w-0 opacity-0" : "max-w-40 flex-1 opacity-100"
@@ -359,6 +475,7 @@ export function Sidebar({
           >
             {entry.label}
           </span>
+          {unread > 0 && !collapsed && !isOpen && <UnreadPill count={unread} />}
           {!collapsed && (
             <ChevronDownIcon
               className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -368,20 +485,25 @@ export function Sidebar({
         {isOpen && (
           <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-3">
             {entry.children.map((child) => {
-              const childPath = hrefPath(child.href);
-              const childActive =
-                pathname === childPath || pathname.startsWith(`${childPath}/`);
+              const childActive = child.href === activeHref;
+              const childUnread = unreadByHref.get(child.href) ?? 0;
               return (
                 <Link
                   key={child.href}
                   href={child.href}
-                  className={`block rounded-full px-3 py-1.5 text-sm transition-colors ${
+                  aria-label={
+                    childUnread
+                      ? `${child.label}, ${childUnread} unread notification${childUnread === 1 ? "" : "s"}`
+                      : undefined
+                  }
+                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors ${
                     childActive
                       ? "bg-blue-50 font-medium text-blue-700"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
-                  {child.label}
+                  <span className="min-w-0 truncate">{child.label}</span>
+                  {childUnread > 0 && <UnreadPill count={childUnread} />}
                 </Link>
               );
             })}
@@ -395,10 +517,24 @@ export function Sidebar({
     <aside
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`flex h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ease-in-out ${
+      className={`relative flex h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ease-in-out ${
         collapsed ? "w-16" : "w-64"
       }`}
     >
+      {!collapsed && (
+        <button
+          type="button"
+          onClick={togglePinned}
+          aria-pressed={pinned}
+          aria-label={pinned ? "Unpin sidebar (open on hover)" : "Pin sidebar open"}
+          title={pinned ? "Unpin: open on hover" : "Pin: keep the sidebar open"}
+          className={`absolute right-2 top-2 z-10 rounded-md p-1.5 transition-colors ${
+            pinned ? "text-blue-600 hover:bg-blue-50" : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          }`}
+        >
+          <PinIcon filled={pinned} className={`h-4 w-4 transition-transform ${pinned ? "" : "rotate-45"}`} />
+        </button>
+      )}
       <div className="flex w-fit items-center gap-2 px-3 py-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
