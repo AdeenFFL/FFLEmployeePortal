@@ -1553,6 +1553,39 @@ export type Database = {
         Args: { p_conversation_id: string; p_body: string };
         Returns: undefined;
       };
+      // 0099_hr_hrbp_departments_admin.sql
+      hrbp_list_departments: {
+        Args: Record<string, never>;
+        Returns: { id: string; name: string }[];
+      };
+      hrbp_list_assignments: {
+        Args: Record<string, never>;
+        Returns: {
+          person_id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+          department_id: string;
+          department_name: string;
+        }[];
+      };
+      hrbp_search_people: {
+        Args: { p_query: string; p_limit?: number };
+        Returns: {
+          person_id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+        }[];
+      };
+      assign_hrbp: {
+        Args: { p_person_id: string; p_department_id: string };
+        Returns: undefined;
+      };
+      remove_hrbp: {
+        Args: { p_person_id: string; p_department_id: string };
+        Returns: undefined;
+      };
       // talha_hr_0004_clearance_signer_lookups.sql
       clearance_list_units: {
         Args: Record<string, never>;

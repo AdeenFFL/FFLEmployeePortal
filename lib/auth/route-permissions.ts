@@ -37,6 +37,7 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   "/hr/feedback/anonymous": "hr.anonymous_feedback.read",
   "/hr/feedback": "hr.tickets.read",
   "/hr/admin/categories": "hr.categories.update",
+  "/hr/admin/hrbp-departments": "hr.hrbp.manage",
   "/hr/admin/roles": "hr.manage_role_permissions",
   "/hr/admin/clearance-signers": "hr.clearance.read_all",
   "/hr/clearance-requests": "hr.clearance.read_all",

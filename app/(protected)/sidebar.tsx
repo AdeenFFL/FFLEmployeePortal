@@ -269,6 +269,11 @@ export function Sidebar({
           permission: "hr.anonymous_feedback.read",
         },
         {
+          href: "/hr/admin/hrbp-departments",
+          label: "HRBP Assignments",
+          permission: "hr.hrbp.manage",
+        },
+        {
           href: "/hr/admin/categories",
           label: "Ticket Categories",
           permission: "hr.categories.update",
