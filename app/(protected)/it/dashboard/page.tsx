@@ -21,6 +21,13 @@ import { inventoryKpis } from "@/lib/it/assets";
 import { BarList, ColumnChart } from "../_components/charts";
 import { formatCost } from "../inventory/asset-status";
 import { cardClass, secondaryButtonClass } from "../_components/ticket-ui";
+import {
+  CLEARANCE_TASKS_HREF,
+  HANDOVERS_HREF,
+  loadMyHandovers,
+  loadMySigningTasks,
+  loadMyClearanceTaskGroups,
+} from "../../hr/clearance/it-clearance-work";
 
 const RANGES = [30, 90, 180] as const;
 const VIEWS = ["tickets", "team", "assets", "procurement"] as const;
@@ -196,11 +203,54 @@ export default async function ItDashboardPage({
       title: `${r.kind} · ${r.employee_name}`,
       href: `/it/onboarding/${r.id}`,
     })),
-  ].slice(0, 6);
+  ];
+
+  // HR clearance (its own tables): parts waiting for my signature, the lines / asset returns the
+  // IT lead gave me, and handovers to confirm. Shown only when there is something.
+  const [clearanceSign, clearanceTasks, clearanceHandovers] = personId
+    ? await Promise.all([
+        loadMySigningTasks(supabase, personId, "open"),
+        loadMyClearanceTaskGroups(supabase),
+        loadMyHandovers(supabase),
+      ])
+    : [[], [], []];
+  const myClearance = [
+    ...clearanceSign.map((t) => ({
+      key: `s-${t.key}`,
+      kind: "Clearance",
+      tone: "bg-amber-50 text-amber-700",
+      ref: t.caseNumber,
+      title: `${t.employeeName}: sign the ${t.partLabel} part`,
+      href: t.href,
+    })),
+    ...clearanceHandovers
+      .filter((h) => h.open)
+      .map((h) => ({
+        key: `h-${h.caseId}`,
+        kind: "Clearance",
+        tone: "bg-amber-50 text-amber-700",
+        ref: h.caseNumber,
+        title: `${h.employeeName}: confirm the handover`,
+        href: HANDOVERS_HREF,
+      })),
+    ...clearanceTasks
+      .filter((g) => g.open && g.left > 0)
+      .map((g) => ({
+        key: `t-${g.caseId}`,
+        kind: "Clearance",
+        tone: "bg-amber-50 text-amber-700",
+        ref: g.caseNumber,
+        title: `${g.employeeName}: ${g.left} task${g.left === 1 ? "" : "s"} to do`,
+        href: CLEARANCE_TASKS_HREF,
+      })),
+  ];
+  work.push(...myClearance);
+  const workList = work.slice(0, 6);
   const workCounts = [
     { label: "tasks", n: myTasks.count ?? 0, href: "/it/my-work?type=onboarding" },
     { label: "tickets", n: myTickets.count ?? 0, href: "/it/my-work?type=tickets" },
     ...(canSeeOnboarding ? [{ label: "requests you run", n: myLifecycle.count ?? 0, href: "/it/requests" }] : []),
+    ...(myClearance.length ? [{ label: "clearance", n: myClearance.length, href: "/it/my-work?type=clearance" }] : []),
   ];
   const workTotal = workCounts.reduce((s, c) => s + c.n, 0);
 
@@ -318,11 +368,11 @@ export default async function ItDashboardPage({
             </Link>
           }
         >
-          {work.length === 0 ? (
+          {workList.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-400">Nothing assigned to you right now.</p>
           ) : (
             <ul className="-mx-2 divide-y divide-slate-100">
-              {work.map((w) => (
+              {workList.map((w) => (
                 <li key={w.key}>
                   <Link href={w.href} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50">
                     <span className={`w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-medium ${w.tone}`}>

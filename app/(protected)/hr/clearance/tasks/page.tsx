@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { StatusPill } from "@/components/status-pill";
+import { TaskProgressSummary, type TaskBallState } from "@/components/task-progress";
 import {
   STATUS_TONE,
   daysLeftText,
@@ -84,13 +85,19 @@ export default async function MyClearanceTasksPage() {
 
   return (
     <div className="flex flex-col gap-6 py-6">
-      <Link href="/hr/clearance-home" className="text-sm text-blue-700 hover:underline">
-        ← Clearance
-      </Link>
-      <PageHeader
-        title="My clearance tasks"
-        description="Parts of a leaving employee's IT clearance that the IT Team Lead gave to you: answer the lines and collect the assets. The lead signs the form at the end."
-      />
+      <div className="flex items-start gap-3">
+        <Link
+          href="/hr/clearance-home"
+          title="Back to Clearance"
+          aria-label="Back to Clearance"
+          className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
+        >
+          ←
+        </Link>
+        <div className="min-w-0 flex-1">
+          <PageHeader title="My clearance tasks" />
+        </div>
+      </div>
 
       {error && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -128,6 +135,25 @@ export default async function MyClearanceTasksPage() {
             <p className="text-xs text-slate-400">
               Assigned by {c.assigned_by_name ?? "the IT Team Lead"} on {formatTimestamp(c.assigned_at)}
             </p>
+
+            {/* Progress as the shared vertical stepper (as on onboarding); the work itself is below. */}
+            <TaskProgressSummary
+              className="mt-4 rounded-lg bg-slate-50 p-3"
+              tasks={[
+                ...lines.map((t) => ({
+                  id: `l-${t.line_id}`,
+                  label: t.line_description,
+                  state: (t.outcome === "N/A" ? "skipped" : t.outcome ? "done" : "active") as TaskBallState,
+                  meta: t.outcome ? `Answered: ${t.outcome}` : "To do",
+                })),
+                ...assets.map((a) => ({
+                  id: `a-${a.assignment_id}`,
+                  label: `Collect ${a.asset_tag} · ${a.asset_name}`,
+                  state: (a.returned ? "done" : "active") as TaskBallState,
+                  meta: a.returned ? "Returned" : a.asset_status === "In Repair" ? "In repair" : "To do",
+                })),
+              ]}
+            />
 
             {lines.length > 0 && (
               <ol className="flex flex-col divide-y divide-slate-100">

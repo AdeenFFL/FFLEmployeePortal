@@ -134,13 +134,14 @@ export default async function AssetRegisterPage({
         .select("asset_id, person_id")
         .in("asset_id", heldIds)
         .is("return_date", null)
-    : { data: [] as { asset_id: string; person_id: string }[] };
+    : { data: [] as { asset_id: string; person_id: string | null }[] };
+  // person_id is null only on a deleted person's closed rows (talha_it_0012), never on an open one.
   const holderNames = await fetchAssetPersonNames(
     supabase,
     (openAssignments ?? []).flatMap((a) => (a.person_id ? [a.person_id] : [])),
   );
   const holderOf = new Map(
-    (openAssignments ?? []).map((a) => [a.asset_id, (a.person_id && holderNames.get(a.person_id)) ?? "—"]),
+    (openAssignments ?? []).map((a) => [a.asset_id, (a.person_id && holderNames.get(a.person_id)) || "—"]),
   );
   const holderIdOf = new Map((openAssignments ?? []).map((a) => [a.asset_id, a.person_id]));
 

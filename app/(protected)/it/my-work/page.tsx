@@ -6,9 +6,16 @@ import { CHECKLIST_STATUS_TONE } from "@/lib/it/onboarding";
 import { formatDate, STATUS_TONE, TASK_STATUS_TONE } from "@/lib/it/tickets";
 import { cardClass, FormMessage, PriorityBadge } from "../_components/ticket-ui";
 import type { ItTicketPriority } from "@/types/database";
+import {
+  CLEARANCE_TASKS_HREF,
+  HANDOVERS_HREF,
+  loadMyClearanceTaskGroups,
+  loadMyHandovers,
+  loadMySigningTasks,
+} from "../../hr/clearance/it-clearance-work";
 
 type Tone = "positive" | "neutral" | "warning" | "negative" | "info";
-type WorkKind = "ticket" | "ticket_task" | "onboarding" | "clearance";
+type WorkKind = "ticket" | "ticket_task" | "onboarding" | "clearance_task" | "clearance_sign" | "handover";
 type Row = {
   key: string;
   kind: WorkKind;
@@ -27,22 +34,10 @@ const KIND_LABEL: Record<WorkKind, string> = {
   ticket: "Ticket",
   ticket_task: "Ticket task",
   onboarding: "Onboarding task",
-  clearance: "Clearance",
+  clearance_task: "Clearance task",
+  clearance_sign: "Clearance to sign",
+  handover: "Handover to confirm",
 };
-
-// Rows of hr.my_clearance_tasks() / hr.my_clearance_asset_tasks() (only my own; see
-// /hr/clearance/tasks): grouped into one row per leaving employee.
-type ClearanceRow = {
-  case_id: string;
-  case_number: string;
-  employee_name: string;
-  last_working_date: string;
-  case_status: string;
-  part_locked: boolean;
-  assigned_at: string;
-};
-type ClearanceLine = ClearanceRow & { outcome: string | null };
-type ClearanceAsset = ClearanceRow & { returned: boolean };
 
 const SHOWS = ["open", "done"] as const;
 const TYPES = [
@@ -52,8 +47,10 @@ const TYPES = [
   { key: "clearance", label: "Clearance" },
 ] as const;
 
-// My Tasks: everything assigned to me in IT, in one list — tickets, tasks on tickets, and
-// onboarding / offboarding / replacement checklist tasks. Each row opens the screen for that one
+// My Tasks: everything assigned to me, in one list — tickets, tasks on tickets, onboarding /
+// offboarding / replacement checklist tasks, and HR clearance work (parts to sign, handed-out
+// lines and assets, line-manager handovers). Open to every role (hr.clearance.sign); each person
+// sees only their own rows. Each row opens the screen for that one
 // piece of work (an onboarding task opens its own task page, not the whole request).
 export default async function MyWorkPage({
   searchParams,
@@ -68,11 +65,21 @@ export default async function MyWorkPage({
 
   const wantTickets = type === "all" || type === "tickets";
   const wantOnboarding = type === "all" || type === "onboarding";
+  // HR clearance (its own tables): lines / assets the IT lead gave me, every part I sign (Admin,
+  // Store, Accounts, Department Head, HR, IT) and the handovers I confirm as line manager.
   const wantClearance = type === "all" || type === "clearance";
   const doneLimit = 50;
 
-  const [{ data: tickets }, { data: ticketTasks }, { data: checklist }, clearanceLines, clearanceAssets] =
-    await Promise.all([
+  const [clearanceGroups, signingTasks, handovers] =
+    personId && wantClearance
+      ? await Promise.all([
+          loadMyClearanceTaskGroups(supabase),
+          loadMySigningTasks(supabase, personId, show),
+          loadMyHandovers(supabase),
+        ])
+      : [[], [], []];
+
+  const [{ data: tickets }, { data: ticketTasks }, { data: checklist }] = await Promise.all([
     personId && wantTickets
       ? (() => {
           const q = supabase
@@ -105,30 +112,7 @@ export default async function MyWorkPage({
           .order("created_at", { ascending: false })
           .limit(show === "open" ? 200 : doneLimit)
       : Promise.resolve({ data: null }),
-    // Missing before the clearance migrations are live: then simply no clearance rows.
-    wantClearance ? supabase.schema("hr").rpc("my_clearance_tasks") : Promise.resolve({ data: null, error: null }),
-    wantClearance ? supabase.schema("hr").rpc("my_clearance_asset_tasks") : Promise.resolve({ data: null, error: null }),
   ]);
-
-  // Clearance: one row per leaving employee, open while their IT part is still being worked.
-  const cases = new Map<string, { info: ClearanceRow; left: number; total: number; latest: string }>();
-  const addClearance = (r: ClearanceRow, done: boolean) => {
-    const c = cases.get(r.case_id) ?? { info: r, left: 0, total: 0, latest: "" };
-    c.total += 1;
-    if (!done) c.left += 1;
-    if (r.assigned_at > c.latest) c.latest = r.assigned_at;
-    cases.set(r.case_id, c);
-  };
-  for (const l of ((clearanceLines.error ? null : clearanceLines.data) ?? []) as ClearanceLine[]) {
-    addClearance(l, Boolean(l.outcome));
-  }
-  for (const a of ((clearanceAssets.error ? null : clearanceAssets.data) ?? []) as ClearanceAsset[]) {
-    addClearance(a, a.returned);
-  }
-  const clearanceRows = [...cases.values()].filter(({ info, left }) => {
-    const open = info.case_status === "In Clearance" && !info.part_locked && left > 0;
-    return show === "open" ? open : !open;
-  });
 
   // The ticket / request each task belongs to.
   const ticketIds = [...new Set((ticketTasks ?? []).map((t) => t.ticket_id))];
@@ -194,19 +178,55 @@ export default async function MyWorkPage({
         sortAt: show === "open" ? t.created_at : (t.completed_at ?? t.created_at),
       };
     }),
-    ...clearanceRows.map(({ info, left, total, latest }) => ({
-      key: `cl-${info.case_id}`,
-      kind: "clearance" as const,
-      href: "/hr/clearance/tasks",
-      reference: info.case_number,
-      title: show === "open" ? `IT clearance: ${left} of ${total} still to do` : `IT clearance: ${total} item(s)`,
-      context: info.employee_name,
-      status: show === "open" ? "To do" : left > 0 ? "Closed" : "Done",
-      tone: (show === "open" ? "warning" : "positive") as Tone,
+    ...clearanceGroups
+      .filter((g) => (show === "open" ? g.open : !g.open))
+      .slice(0, show === "open" ? undefined : doneLimit)
+      .map((g) => ({
+        key: `ct-${g.caseId}`,
+        kind: "clearance_task" as const,
+        href: CLEARANCE_TASKS_HREF,
+        reference: g.caseNumber,
+        title: g.employeeName + (g.employeeCode ? ` (${g.employeeCode})` : ""),
+        context: g.open
+          ? g.left > 0
+            ? `${g.left} of ${g.total} still to do`
+            : "All done, waiting for the IT lead to sign"
+          : `${g.total} task${g.total === 1 ? "" : "s"}`,
+        status: g.open ? (g.left > 0 ? "To do" : "Done") : g.partLocked ? "IT signed" : g.caseStatus,
+        tone: (g.open ? (g.left > 0 ? "warning" : "positive") : g.partLocked ? "positive" : "neutral") as Tone,
+        priority: null,
+        due: null,
+        sortAt: g.latestAssignedAt,
+      })),
+    ...signingTasks.map((t) => ({
+      key: `cs-${t.key}`,
+      kind: "clearance_sign" as const,
+      href: t.href,
+      reference: t.caseNumber,
+      title: t.employeeName + (t.employeeCode ? ` (${t.employeeCode})` : ""),
+      context: `${t.partLabel} part`,
+      status: t.done ? "Signed" : "To sign",
+      tone: (t.done ? "positive" : "warning") as Tone,
       priority: null,
-      due: info.last_working_date,
-      sortAt: latest,
+      due: null,
+      sortAt: t.sortAt,
     })),
+    ...handovers
+      .filter((h) => (show === "open" ? h.open : Boolean(h.confirmedAt)))
+      .slice(0, show === "open" ? undefined : doneLimit)
+      .map((h) => ({
+        key: `ho-${h.caseId}`,
+        kind: "handover" as const,
+        href: HANDOVERS_HREF,
+        reference: h.caseNumber,
+        title: h.employeeName + (h.employeeCode ? ` (${h.employeeCode})` : ""),
+        context: "Confirm you received the complete data (line manager)",
+        status: h.confirmedAt ? "Confirmed" : "To confirm",
+        tone: (h.confirmedAt ? "positive" : "warning") as Tone,
+        priority: null,
+        due: null,
+        sortAt: h.confirmedAt ?? h.caseNumber,
+      })),
   ];
 
   // Open work: soonest due first (no due date last), then oldest first. Done: most recent first.

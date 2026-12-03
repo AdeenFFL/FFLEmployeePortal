@@ -60,6 +60,32 @@ export function daysLeftText(lastWorkingDay: string, today: string) {
   return `${-diff} days ago`;
 }
 
+// The coloured last-working-day badge (list, request page, part page, employee page): green with
+// more than 7 days left, amber 0–7, red once passed; grey when the request is closed.
+export function lastDayBadgeClass(lastWorkingDay: string, today: string, status: string) {
+  if (status === "Completed" || status === "Cancelled") return "bg-slate-100 text-slate-700 ring-slate-200";
+  const diff = Math.round(
+    (Date.parse(`${lastWorkingDay}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  );
+  if (diff < 0) return "bg-red-50 text-red-700 ring-red-200";
+  if (diff <= 7) return "bg-amber-50 text-amber-800 ring-amber-200";
+  return "bg-green-50 text-green-700 ring-green-200";
+}
+
+// A part still waiting this many days after the request was forwarded is overdue: the daily
+// sweep reminds its signers (talha_hr_0014) and the screens show "⏰ Overdue".
+export const REMINDER_DAYS = 3;
+
+// Whole days from the forward to today (Karachi day), or null when not forwarded / not overdue.
+export function overdueDays(forwardedAt: string | null, today: string): number | null {
+  if (!forwardedAt) return null;
+  const forwardedDay = new Date(forwardedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+  const days = Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${forwardedDay}T00:00:00Z`)) / 86_400_000,
+  );
+  return days > REMINDER_DAYS ? days : null;
+}
+
 // "HR (page one)" -> "HR", "Department Head (page one)" -> "Department Head".
 export function cleanSlotLabel(label: string) {
   return label.replace(/ \(page one\)$/, "");
@@ -169,4 +195,25 @@ export function caseReadiness(
     messages,
     ready: messages.length === 0,
   };
+}
+
+// One step of the clearance progress, as a circle of the shared vertical stepper
+// (components/task-progress.tsx). Waiting parts are "active" while the case is In Clearance —
+// they can all sign at the same time — except HR, which signs last: it becomes active only once
+// every other part is signed or skipped.
+export type ProgressStepState = "done" | "active" | "pending" | "skipped";
+type ProgressStepLike = { key: string; done: boolean; skipped?: boolean };
+const NON_SLOT_STEPS = new Set(["submitted", "forwarded", "completed"]);
+
+export function progressStepStates(steps: ProgressStepLike[], caseStatus: string): ProgressStepState[] {
+  const othersFinished = steps
+    .filter((s) => !NON_SLOT_STEPS.has(s.key) && s.key !== "hr")
+    .every((s) => s.done || s.skipped);
+  return steps.map((s) => {
+    if (s.done) return "done";
+    if (s.skipped) return "skipped";
+    if (s.key === "forwarded") return caseStatus === "Submitted" ? "active" : "pending";
+    if (s.key === "completed") return "pending";
+    return caseStatus === "In Clearance" && (s.key !== "hr" || othersFinished) ? "active" : "pending";
+  });
 }

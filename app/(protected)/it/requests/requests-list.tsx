@@ -6,7 +6,7 @@ import Link from "next/link";
 import { StatusPill } from "@/components/status-pill";
 
 type Tone = "positive" | "neutral" | "warning" | "negative" | "info";
-export type RequestKind = "Ticket" | "Onboarding" | "Offboarding" | "Replacement";
+export type RequestKind = "Ticket" | "Onboarding" | "Offboarding" | "Replacement" | "Clearance";
 
 export type RequestRow = {
   key: string;
@@ -27,6 +27,7 @@ const KIND_STYLE: Record<RequestKind, { dot: string; label: string }> = {
   Onboarding: { dot: "bg-emerald-500", label: "Onboarding" },
   Offboarding: { dot: "bg-rose-500", label: "Offboarding" },
   Replacement: { dot: "bg-violet-500", label: "Replacement" },
+  Clearance: { dot: "bg-amber-500", label: "Clearance" },
 };
 
 // Fixed time zone so the server render and the browser print the same text.

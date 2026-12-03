@@ -39,6 +39,8 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   "/hr/admin/roles": "hr.manage_role_permissions",
   "/hr/admin/clearance-signers": "hr.clearance.read_all",
   "/hr/clearance-requests": "hr.clearance.read_all",
+  // Printable clearance form (outside the menu layout).
+  "/print/clearance": "hr.clearance.read_all",
   // Clearance landing page (cards); every role that can sign or read all holds hr.clearance.sign.
   "/hr/clearance-home": "hr.clearance.sign",
   // Old URL, now only a redirect to /hr/clearance-requests.
@@ -50,7 +52,8 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   // IT module — Service Management track (08-it-service-management-plan.md §4).
   "/it/my-tickets": "module:it",
   // My Tasks: tickets, ticket tasks and onboarding checklist tasks assigned to me (RLS limits rows).
-  "/it/my-work": ["it.tickets.read", "it.tickets.update", "it.onboarding.read", "it.onboarding.update", "it.onboarding.assign"],
+  // Also HR clearance work (parts to sign, handovers): hr.clearance.sign, which every role holds.
+  "/it/my-work": ["it.tickets.read", "it.tickets.update", "it.onboarding.read", "it.onboarding.update", "it.onboarding.assign", "hr.clearance.sign"],
   "/it/tickets": "it.tickets.read",
   "/it/my-onboarding": "module:it",
   // More specific prefixes first — permissionKeyForPath returns the first match. The two /new

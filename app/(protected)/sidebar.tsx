@@ -32,7 +32,16 @@ type Permission = string | string[];
 // `match`: other pages that belong to this entry (reached from it, with no entry of their own):
 // a path prefix, or a pattern for pages deeper inside another section.
 type Matcher = string | RegExp;
-type NavChild = { href: string; label: string; permission?: Permission; match?: Matcher[] };
+// "myTasks": the number of open tasks (taskCount) on the link; "clearance": the clearance
+// requests to forward plus the parts waiting for my signature (clearanceCount).
+type NavBadge = "myTasks" | "clearance";
+type NavChild = {
+  href: string;
+  label: string;
+  permission?: Permission;
+  match?: Matcher[];
+  badge?: NavBadge;
+};
 type NavLeaf = {
   type: "link";
   href: string;
@@ -40,6 +49,7 @@ type NavLeaf = {
   icon: IconComponent;
   permission?: Permission;
   match?: Matcher[];
+  badge?: NavBadge;
 };
 type NavGroup = {
   type: "group";
@@ -71,6 +81,8 @@ export function Sidebar({
   homePath,
   unreadLinks: initialUnreadLinks = [],
   pinned: initialPinned = false,
+  taskCount = 0,
+  clearanceCount = 0,
 }: {
   permissions: string[];
   homePath: string;
@@ -78,16 +90,27 @@ export function Sidebar({
   unreadLinks?: string[];
   // Kept open instead of opening on hover (the pin at the top; cookie "sidebar_pinned").
   pinned?: boolean;
+  // Open tasks of this person (My Tasks badge); refreshed by the same live check as permissions.
+  taskCount?: number;
+  // Clearance requests to forward + parts to sign (Clearance badge); same live check.
+  clearanceCount?: number;
 }) {
   const [pinned, setPinned] = useState(initialPinned);
   const [unreadLinks, setUnreadLinks] = useState(initialUnreadLinks);
   // The layout (and so these props) is not re-rendered on client-side navigation, so after an
   // admin changes this person's role or its permissions the sidebar would stay as it was until
   // a full reload. Re-check now and then: after navigating, and when the tab comes back into view.
-  const [live, setLive] = useState<{ permissions: string[]; homePath: string } | null>(null);
+  const [live, setLive] = useState<{
+    permissions: string[];
+    homePath: string;
+    taskCount?: number;
+    clearanceCount?: number;
+  } | null>(null);
   const lastCheckRef = useRef(0);
   const effectivePermissions = live?.permissions ?? permissions;
   const effectiveHomePath = live?.homePath ?? homePath;
+  const effectiveTaskCount = live?.taskCount ?? taskCount;
+  const effectiveClearanceCount = live?.clearanceCount ?? clearanceCount;
   const granted = new Set(effectivePermissions);
   const has = (permission?: Permission) =>
     !permission ||
@@ -171,14 +194,25 @@ export function Sidebar({
     { type: "link", href: "/profile", label: "My Profile", icon: UserIcon },
     { type: "link", href: "/requests", label: "My Requests", icon: TicketIcon },
     // Everything assigned to me in IT: tickets, ticket tasks, on/offboarding tasks and the
-    // clearance lines / asset returns the IT Team Lead hands out. Only IT staff get work.
+    // clearance lines / asset returns the IT Team Lead hands out — plus anyone else with open
+    // work there (clearance signers, or anyone the "has open tasks" flag covers), with the
+    // number of open tasks on it (clearance-nav.ts).
     {
       type: "link",
       href: "/it/my-work",
       label: "My Tasks",
       icon: TicketIcon,
-      permission: ["it.tickets.read", "it.tickets.update", "it.onboarding.read", "it.onboarding.update", "it.onboarding.assign"],
+      permission: [
+        "it.tickets.read",
+        "it.tickets.update",
+        "it.onboarding.read",
+        "it.onboarding.update",
+        "it.onboarding.assign",
+        "clearance:is_signer",
+        "tasks:has_open",
+      ],
       match: [/^\/it\/onboarding\/[^/]+\/tasks\//, /^\/it\/tickets\/[^/]+\/tasks\//, "/hr/clearance/tasks"],
+      badge: "myTasks",
     },
     {
       type: "link",
@@ -226,6 +260,7 @@ export function Sidebar({
           label: "Clearance",
           permission: ["hr.clearance.read_all", "clearance:is_signer"],
           match: ["/hr/clearance", "/hr/clearance-requests", "/hr/admin/clearance-signers"],
+          badge: "clearance",
         },
         {
           href: "/hr/feedback/anonymous",
@@ -250,6 +285,17 @@ export function Sidebar({
       icon: BuildingIcon,
       children: [
         { href: "/it/dashboard", label: "Dashboard", permission: "it.tickets.read" },
+        {
+          href: "/it/my-work",
+          label: "My Tasks",
+          permission: [
+            "it.tickets.read",
+            "it.tickets.update",
+            "it.onboarding.read",
+            "it.onboarding.update",
+            "it.onboarding.assign",
+          ],
+        },
         // Unified queue: tickets + onboarding/offboarding/replacement in one list, filterable by
         // type (replaces the separate Ticket Queue / Onboarding / Offboarding entries).
         {
@@ -403,6 +449,17 @@ export function Sidebar({
     });
   }
 
+  const countFor = (badge?: NavBadge) =>
+    badge === "myTasks" ? effectiveTaskCount : badge === "clearance" ? effectiveClearanceCount : 0;
+  const countPill = (n: number) => (
+    <span
+      className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white"
+      aria-label={`${n} open`}
+    >
+      {n > 9 ? "9+" : n}
+    </span>
+  );
+
   function renderEntry(entry: NavEntry) {
     const active = isEntryActive(entry);
     const ItemIcon = entry.icon;
@@ -410,6 +467,7 @@ export function Sidebar({
     const unreadLabel = unread ? `, ${unread} unread notification${unread === 1 ? "" : "s"}` : "";
 
     if (entry.type === "link") {
+      const badgeCount = countFor(entry.badge);
       return (
         <Link
           key={entry.href}
@@ -428,7 +486,8 @@ export function Sidebar({
         >
           <span className="relative shrink-0">
             <ItemIcon className="h-4 w-4" />
-            {unread > 0 && collapsed && (
+            {/* Collapsed rail: a dot on the icon instead of the number. */}
+            {(unread > 0 || badgeCount > 0) && collapsed && (
               <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />
             )}
           </span>
@@ -439,7 +498,8 @@ export function Sidebar({
           >
             {entry.label}
           </span>
-          {unread > 0 && !collapsed && <UnreadPill count={unread} />}
+          {!collapsed && unread > 0 && <UnreadPill count={unread} />}
+          {!collapsed && badgeCount > 0 && countPill(badgeCount)}
         </Link>
       );
     }
@@ -447,6 +507,8 @@ export function Sidebar({
     // Collapsing the whole rail also closes every group visually — there's no room to show
     // children in icon-only width, and hovering back in restores whatever was open before.
     const isOpen = !collapsed && expanded.has(entry.label);
+    // A child's number also shows on its group (a dot when the rail is collapsed).
+    const groupCount = entry.children.reduce((sum, c) => sum + countFor(c.badge), 0);
     return (
       <div key={entry.label}>
         <button
@@ -464,7 +526,7 @@ export function Sidebar({
         >
           <span className="relative shrink-0">
             <ItemIcon className="h-4 w-4" />
-            {unread > 0 && collapsed && (
+            {(unread > 0 || groupCount > 0) && collapsed && (
               <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600 ring-2 ring-white" />
             )}
           </span>
@@ -475,7 +537,8 @@ export function Sidebar({
           >
             {entry.label}
           </span>
-          {unread > 0 && !collapsed && !isOpen && <UnreadPill count={unread} />}
+          {!collapsed && !isOpen && unread > 0 && <UnreadPill count={unread} />}
+          {!collapsed && !isOpen && groupCount > 0 && countPill(groupCount)}
           {!collapsed && (
             <ChevronDownIcon
               className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
@@ -496,14 +559,17 @@ export function Sidebar({
                       ? `${child.label}, ${childUnread} unread notification${childUnread === 1 ? "" : "s"}`
                       : undefined
                   }
-                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-full px-3 py-1.5 text-sm transition-colors ${
                     childActive
                       ? "bg-blue-50 font-medium text-blue-700"
                       : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   }`}
                 >
                   <span className="min-w-0 truncate">{child.label}</span>
-                  {childUnread > 0 && <UnreadPill count={childUnread} />}
+                  <span className="flex shrink-0 items-center gap-1">
+                    {childUnread > 0 && <UnreadPill count={childUnread} />}
+                    {countFor(child.badge) > 0 && countPill(countFor(child.badge))}
+                  </span>
                 </Link>
               );
             })}

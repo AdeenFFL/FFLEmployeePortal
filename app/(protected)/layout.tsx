@@ -6,7 +6,7 @@ import { Sidebar } from "./sidebar";
 import { TopBar } from "./topbar";
 import { getCurrentUserNav } from "./current-user";
 import { getRecentNotifications, getUnreadLinks } from "./notification-actions";
-import { CLEARANCE_SIGNER_NAV_KEY, isClearanceSigner } from "./hr/clearance/clearance-nav";
+import { getNavExtras } from "./hr/clearance/clearance-nav";
 
 // Route group (URL-invisible) wrapping every page that requires a signed-in, role-assigned
 // user: /home, /hr/dashboard, /it/dashboard, /admin/*, /profile/*. /login, /pending-setup,
@@ -16,13 +16,14 @@ export default async function ProtectedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [{ displayName, permissions, homePath }, { unreadCount, notifications }, clearanceSigner, unreadLinks] =
-    await Promise.all([getCurrentUserNav(), getRecentNotifications(), isClearanceSigner(), getUnreadLinks()]);
+  const [{ displayName, permissions, homePath }, { unreadCount, notifications }, navExtras, unreadLinks] =
+    await Promise.all([getCurrentUserNav(), getRecentNotifications(), getNavExtras(), getUnreadLinks()]);
   // Pinned sidebar (stays open instead of opening on hover): a per-browser choice, read here so
   // the page arrives already in that state.
   const sidebarPinned = (await cookies()).get("sidebar_pinned")?.value === "1";
-  // Menu-only flag: show HR Management > Clearance to real signers (see clearance-nav.ts).
-  const navKeys = clearanceSigner ? [...permissions, CLEARANCE_SIGNER_NAV_KEY] : permissions;
+  // Menu-only flags (Clearance for real signers, My Tasks for anyone with open work) and the
+  // number on My Tasks/Clearance; see clearance-nav.ts.
+  const navKeys = [...permissions, ...navExtras.keys];
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -37,7 +38,14 @@ export default async function ProtectedLayout({
           independently scrolling column (see sidebar.tsx) — the outer h-screen + overflow-hidden
           here is what stops the *page* from scrolling, so the sidebar and TopBar stay put and
           only <main> scrolls. */}
-      <Sidebar permissions={navKeys} homePath={homePath} unreadLinks={unreadLinks} pinned={sidebarPinned} />
+      <Sidebar
+        permissions={navKeys}
+        homePath={homePath}
+        unreadLinks={unreadLinks}
+        pinned={sidebarPinned}
+        taskCount={navExtras.taskCount}
+        clearanceCount={navExtras.clearanceCount}
+      />
       {/* min-w-0: without it this column grows to fit its widest content (a wide table), pushing
           the page wider than the window: sideways scrolling and a white strip past the grey. */}
       <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
