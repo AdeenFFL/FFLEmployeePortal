@@ -30,6 +30,7 @@ const PROCUREMENT_ACCESS = [
 
 export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   "/hr/dashboard": "module:hr",
+  "/hr/employees": "module:hr",
   "/hr/tickets": "module:hr",
   // HR's read-only onboarding / offboarding list and view: whoever raises them or can read them.
   "/hr/onboarding": ["hr.onboarding.create", "it.onboarding.read"],

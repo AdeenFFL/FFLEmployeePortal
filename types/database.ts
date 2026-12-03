@@ -1222,6 +1222,28 @@ export type Database = {
         Args: { p_person_id: string; p_role_id: string };
         Returns: boolean; // whether the role changed (the person is notified when it did)
       };
+      // 0098: HR Employees directory, bypassing persons' "select own or admin" RLS for module:hr.
+      hr_list_employees: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+          department_id: string | null;
+          department_name: string | null;
+          site_id: string | null;
+          site_name: string | null;
+          employment_type: string | null;
+          date_of_joining: string | null;
+          status: string;
+          personal_email: string | null;
+          phone: string | null;
+          onboarding_request_id: string | null;
+          onboarding_number: string | null;
+          onboarding_status: string | null;
+        }[];
+      };
       notify_role_access_changed: {
         Args: { p_role_id: string; p_summary: string };
         Returns: number;

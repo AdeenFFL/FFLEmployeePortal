@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { OptimisticToggle } from "@/components/optimistic-toggle";
 import { IconButton, IconLink } from "@/components/icon-button";
-import { MailIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { MailIcon, PencilIcon, TrashIcon, UsersIcon, CheckIcon, XIcon } from "@/components/icons";
 import { getInitials } from "@/lib/format/initials";
 import type { UserStatus } from "@/types/database";
-import { resendInviteEmail, revokeInvitation, setUserStatus } from "./actions";
+import { resendInviteEmail, revokeInvitation } from "./actions";
 import { DeleteUserButton } from "./delete-user-button";
+import { UserStatusAction } from "./status-action";
 
 export type UserRow = {
   id: string;
@@ -97,21 +97,54 @@ function SearchIcon() {
 
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase();
 
-// The User Management list: Users and Pending invites as two tabs, searched as you type (name,
-// email, designation, department, employee ID, role), filtered by role and status in the browser
-// with no reload. Edit / delete / status still go through the same server actions.
+// Quick-glance counts above the table (point 2 of the UI feedback) — a soft-toned card per
+// status, plus pending invites, so the admin doesn't have to read the whole table to know the
+// shape of things.
+const SUMMARY_TONES = {
+  blue: "bg-blue-50 text-blue-700",
+  emerald: "bg-emerald-50 text-emerald-700",
+  slate: "bg-slate-100 text-slate-500",
+  amber: "bg-amber-50 text-amber-700",
+} as const;
+
+function SummaryCard({
+  icon,
+  label,
+  count,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  count: number;
+  tone: keyof typeof SUMMARY_TONES;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3.5 shadow-sm">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${SUMMARY_TONES[tone]}`}>
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-xl font-semibold tabular-nums text-slate-900">{count}</p>
+        <p className="truncate text-xs text-slate-500">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+// The User Management list: search as you type (name, email, designation, department, employee
+// ID, role), filtered by role and status in the browser with no reload. Pending invites sit in a
+// side column rather than a second tab, so they're always visible — even with a couple hundred
+// users in the main table, invites never scroll out of view. Edit / delete / status still go
+// through the same server actions.
 export function UsersDirectory({
   users,
   invites,
   roles,
-  initialTab,
 }: {
   users: UserRow[];
   invites: InviteRow[];
   roles: { id: string; name: string }[];
-  initialTab: "users" | "invites";
 }) {
-  const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState("");
   const [roleId, setRoleId] = useState("");
   const [status, setStatus] = useState<"all" | UserStatus>("all");
@@ -133,99 +166,90 @@ export function UsersDirectory({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [users, roleId, status, query],
   );
-  const shownInvites = useMemo(
-    () => invites.filter((i) => matches([i.name, i.email, i.roleName, i.onboardingNumber])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [invites, query],
-  );
 
   const statusCount = (key: "all" | UserStatus) =>
     users.filter((u) => (!roleId || u.roleId === roleId) && (key === "all" || u.status === key)).length;
   const filtered = Boolean(query || roleId || status !== "all");
 
-  const tabClass = (active: boolean) =>
-    `relative -mb-px flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
-      active ? "border-blue-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"
-    }`;
-  const countClass = (active: boolean) =>
-    `rounded-full px-2 py-0.5 text-xs ${active ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500"}`;
-
   return (
-    <div>
-      {/* Tabs */}
-      <div className="mb-5 flex gap-6 border-b border-slate-200">
-        <button type="button" onClick={() => setTab("users")} className={tabClass(tab === "users")}>
-          Users <span className={countClass(tab === "users")}>{users.length}</span>
-        </button>
-        <button type="button" onClick={() => setTab("invites")} className={tabClass(tab === "invites")}>
-          Pending invites <span className={countClass(tab === "invites")}>{invites.length}</span>
-        </button>
-      </div>
-
-      {/* Search + filters, one row */}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <SearchIcon />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              tab === "users"
-                ? "Search by name, email, designation, department or employee ID…"
-                : "Search invites by name, email or role…"
-            }
-            aria-label="Search users"
-            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="min-w-0">
+        {/* Summary cards */}
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <SummaryCard icon={<UsersIcon className="h-5 w-5" />} label="Total users" count={users.length} tone="blue" />
+          <SummaryCard
+            icon={<CheckIcon className="h-5 w-5" />}
+            label="Active"
+            count={statusCount("Active")}
+            tone="emerald"
+          />
+          <SummaryCard
+            icon={<XIcon className="h-5 w-5" />}
+            label="Inactive"
+            count={statusCount("Inactive")}
+            tone="slate"
+          />
+          <SummaryCard
+            icon={<MailIcon className="h-5 w-5" />}
+            label="Pending invites"
+            count={invites.length}
+            tone="amber"
           />
         </div>
-        {tab === "users" && (
-          <>
-            <select
-              value={roleId}
-              onChange={(e) => setRoleId(e.target.value)}
-              aria-label="Filter by role"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="">All roles</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-            <div role="group" aria-label="Filter by status" className="inline-flex shrink-0 rounded-lg bg-slate-100 p-1">
-              {STATUS_FILTERS.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => setStatus(s.key)}
-                  aria-pressed={status === s.key}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    status === s.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  {s.label}
-                  <span className="ml-1 text-xs text-slate-400">{statusCount(s.key)}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
 
-      {tab === "users" ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        {/* Search + filters, one row */}
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <SearchIcon />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name, email, designation, department or employee ID…"
+              aria-label="Search users"
+              className="w-full rounded-full border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+          <select
+            value={roleId}
+            onChange={(e) => setRoleId(e.target.value)}
+            aria-label="Filter by role"
+            className="rounded-full border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          >
+            <option value="">All roles</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <div role="group" aria-label="Filter by status" className="inline-flex shrink-0 rounded-full bg-slate-100 p-1">
+            {STATUS_FILTERS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setStatus(s.key)}
+                aria-pressed={status === s.key}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                  status === s.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {s.label}
+                <span className="ml-1 text-xs text-slate-400">{statusCount(s.key)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-100 text-xs font-medium text-slate-400">
                 <tr>
                   <th className="px-5 py-3 font-medium">User</th>
                   <th className="px-4 py-3 font-medium">Role</th>
-                  <th className="px-4 py-3 font-medium">Designation</th>
                   <th className="px-4 py-3 font-medium">Assets</th>
-                  <th className="px-4 py-3 font-medium">Last sign-in</th>
-                  <th className="px-4 py-3 font-medium">Active</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -240,19 +264,30 @@ export function UsersDirectory({
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar name={display} seed={u.id} muted={inactive} />
-                          <div className="min-w-0">
-                            <p className={`truncate font-medium ${inactive ? "text-slate-400" : "text-slate-900"}`}>
+                          <div className="min-w-0 space-y-1">
+                            <span
+                              className={`inline-flex max-w-full truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                inactive ? "bg-slate-100 text-slate-400" : "bg-blue-50 text-blue-700"
+                              }`}
+                              title={display}
+                            >
                               {display}
-                            </p>
+                            </span>
+                            {u.designation && (
+                              <span className="block w-fit max-w-full truncate rounded-full bg-slate-50 px-2.5 py-0.5 text-xs text-slate-500">
+                                {u.designation}
+                                {u.department ? ` · ${u.department}` : ""}
+                              </span>
+                            )}
                             {u.email && u.email !== display && (
-                              <p className="truncate text-xs text-slate-500">{u.email}</p>
+                              <p className="truncate pl-0.5 text-xs text-slate-400">{u.email}</p>
                             )}
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3">
                         {u.roleName ? (
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">
                             {u.roleName}
                           </span>
                         ) : (
@@ -260,10 +295,6 @@ export function UsersDirectory({
                             No role yet
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="text-slate-700">{u.designation ?? "—"}</p>
-                        {u.department && <p className="text-xs text-slate-400">{u.department}</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {u.assetsHeld > 0 ? (
@@ -280,21 +311,13 @@ export function UsersDirectory({
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-500">{shortDate(u.lastLogin)}</td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <OptimisticToggle
-                            pressed={u.status === "Active"}
-                            confirmOff={
-                              u.assetsHeld > 0
-                                ? `${display} still holds ${u.assetsHeld} IT asset${u.assetsHeld === 1 ? "" : "s"}. Deactivate anyway? Record the return in Fixed Assets (or through offboarding) so they don't stay on their name.`
-                                : undefined
-                            }
-                            label={u.status === "Active" ? `Deactivate ${display}` : `Reactivate ${display}`}
-                            action={setUserStatus.bind(null, u.id, u.status === "Active" ? "Inactive" : "Active")}
-                          />
-                          {u.status === "Suspended" && <span className="text-xs text-amber-700">Suspended</span>}
-                        </div>
+                        <UserStatusAction
+                          personId={u.id}
+                          displayName={display}
+                          status={u.status}
+                          assetsHeld={u.assetsHeld}
+                        />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -338,43 +361,54 @@ export function UsersDirectory({
             </p>
           )}
         </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          {shownInvites.length === 0 ? (
-            <EmptyState
-              title={query ? "No invites match" : "No pending invites"}
-              hint={query ? "Try another name or email." : "Invites appear here until the person first signs in."}
-              onClear={query ? () => setQuery("") : undefined}
-            />
+      </div>
+
+      {/* Pending invites: its own column, not a tab, so it stays visible beside however long the
+          users table gets. */}
+      <div className="lg:sticky lg:top-6 lg:self-start">
+        <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-4 py-3">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Pending invites <span className="ml-1 text-xs font-normal text-slate-400">{invites.length}</span>
+            </h2>
+          </div>
+          {invites.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-400">No pending invites.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {shownInvites.map((i) => {
+            <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
+              {invites.map((i) => {
                 const display = i.name ?? i.email;
                 return (
-                  <li key={i.email} className="group flex flex-wrap items-center gap-3 px-5 py-3 hover:bg-slate-50/70">
-                    <Avatar name={display} seed={i.email} />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
-                        <span className="truncate">{display}</span>
-                        {i.onboardingId && (
-                          <Link
-                            href={`/it/onboarding/${i.onboardingId}`}
-                            className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 hover:underline"
-                          >
-                            Onboarding {i.onboardingNumber ?? ""}
-                          </Link>
-                        )}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {i.email} · {i.roleName ?? "—"} · invited {shortDate(i.invitedAt)}
-                      </p>
+                  <li key={i.email} className="group px-4 py-3 hover:bg-slate-50/70">
+                    <div className="flex items-start gap-2.5">
+                      <Avatar name={display} seed={i.email} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-900">{display}</p>
+                        <p className="truncate text-xs text-slate-500">{i.email}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {i.roleName && (
+                            <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">
+                              {i.roleName}
+                            </span>
+                          )}
+                          {i.onboardingId && (
+                            <Link
+                              href={`/it/onboarding/${i.onboardingId}`}
+                              className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:underline"
+                            >
+                              Onboarding {i.onboardingNumber ?? ""}
+                            </Link>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-400">Invited {shortDate(i.invitedAt)}</p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <div className="mt-2 flex items-center justify-end gap-1 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       <form action={resendInviteEmail.bind(null, i.email)}>
                         <IconButton icon={<MailIcon className="h-4 w-4" />} label="Resend invite email" tone="primary" />
                       </form>
                       <IconLink
-                        href={`/admin/users?edit=${encodeURIComponent(i.email)}&tab=invites`}
+                        href={`/admin/users?edit=${encodeURIComponent(i.email)}`}
                         icon={<PencilIcon className="h-4 w-4" />}
                         label="Edit invite"
                       />
@@ -388,7 +422,7 @@ export function UsersDirectory({
             </ul>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

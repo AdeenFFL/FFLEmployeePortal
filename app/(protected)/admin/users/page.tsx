@@ -12,10 +12,9 @@ export default async function AdminUsersPage({
   searchParams: Promise<{
     compose?: string;
     edit?: string;
-    tab?: string;
   }>;
 }) {
-  const { compose, edit, tab } = await searchParams;
+  const { compose, edit } = await searchParams;
   const supabase = await createClient();
 
   const { data: roles } = await supabase.from("roles").select("*").order("name");
@@ -250,7 +249,6 @@ export default async function AdminUsersPage({
         users={userRows}
         invites={inviteRows}
         roles={(roles ?? []).map((r) => ({ id: r.id, name: r.name }))}
-        initialTab={tab === "invites" ? "invites" : "users"}
       />
 
       {panel && (

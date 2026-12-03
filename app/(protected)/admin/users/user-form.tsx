@@ -33,7 +33,7 @@ const EMPLOYMENT_TYPES: { value: EmploymentType; label: string }[] = [
 const STATUSES: UserStatus[] = ["Active", "Inactive", "Suspended"];
 
 const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
 
 function Field({
   label,
@@ -60,8 +60,31 @@ function Field({
   );
 }
 
-// Add / edit a user: a centred dialog with the everyday fields up front and the rest under
-// "More details". Field names are unchanged, so inviteOrUpdateUser (actions.ts) works as before.
+// A named section of the form (point 8 of the UI feedback: Basic Info / Org Info / Access &
+// Permission / Additional Info), with a soft label instead of a hard divider line.
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-4 rounded-2xl bg-slate-50/70 p-4">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+        {description && <p className="text-xs text-slate-400">{description}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// Add / edit a user: a centred popup dialog, fields grouped into named sections so the form
+// reads as a few short steps instead of one long undifferentiated stack. Field names are
+// unchanged, so inviteOrUpdateUser (actions.ts) works as before.
 export function UserFormPanel({
   mode,
   roles,
@@ -85,12 +108,6 @@ export function UserFormPanel({
   if (!visible) return null;
 
   const isInvite = mode === "edit" && initialValues.id === null;
-  const hasMoreDetails = Boolean(
-    initialValues.employee_code ||
-      initialValues.employment_type ||
-      initialValues.date_of_joining ||
-      initialValues.notes,
-  );
 
   // Thrown errors from a Server Action bound directly to a <form action> bubble up to Next's
   // nearest error boundary — in dev that's the full-page red "Runtime Error" overlay, for what
@@ -154,16 +171,27 @@ export function UserFormPanel({
           </button>
         </div>
 
-        <form id="user-form" onSubmit={handleSubmit} className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <form id="user-form" onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {notice && (
-            <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
               {notice}
             </p>
           )}
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-          {mode === "new" ? (
-            <>
+          {mode !== "new" && <input type="hidden" name="email" value={initialValues.email} />}
+
+          {/* Basic Info */}
+          <Section title="Basic Info">
+            <Field label="Display name">
+              <input
+                name="display_name"
+                defaultValue={initialValues.display_name ?? ""}
+                placeholder="e.g. Ahmed Javed"
+                className={inputClass}
+              />
+            </Field>
+            {mode === "new" ? (
               <Field label="Email" required>
                 <input
                   name="email"
@@ -175,8 +203,60 @@ export function UserFormPanel({
                   className={inputClass}
                 />
               </Field>
+            ) : (
+              <Field label="Email">
+                <input value={initialValues.email} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
+              </Field>
+            )}
+          </Section>
+
+          {/* Org Info */}
+          <Section title="Org Info">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Employee ID">
+                <input name="employee_code" defaultValue={initialValues.employee_code ?? ""} className={inputClass} />
+              </Field>
+              <Field label="Designation">
+                <input
+                  name="designation"
+                  defaultValue={initialValues.designation ?? ""}
+                  placeholder="e.g. IT Officer"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Department">
+                <select name="department_id" defaultValue={initialValues.department_id ?? ""} className={inputClass}>
+                  <option value="">None</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {/* Pending Microsoft invites can't carry a site yet (invited_users has no site_id). */}
+              {!isInvite && (
+                <Field label="Site">
+                  <select name="site_id" defaultValue={initialValues.site_id ?? ""} className={inputClass}>
+                    <option value="">None</option>
+                    {sites.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+          </Section>
+
+          {/* Access & Permission */}
+          <Section title="Access & Permission">
+            {mode === "new" && (
               <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium text-slate-700">Sign-in</span>
+                <span className="text-sm font-medium text-slate-700">Sign in method</span>
                 <input type="hidden" name="auth_method" value={authMethod} />
                 <div className="grid grid-cols-2 gap-2">
                   {(
@@ -190,10 +270,10 @@ export function UserFormPanel({
                       type="button"
                       onClick={() => setAuthMethod(o.value)}
                       aria-pressed={authMethod === o.value}
-                      className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                      className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
                         authMethod === o.value
                           ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
-                          : "border-slate-200 hover:bg-slate-50"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
                       }`}
                     >
                       <span className="block text-sm font-medium text-slate-900">{o.title}</span>
@@ -201,31 +281,24 @@ export function UserFormPanel({
                     </button>
                   ))}
                 </div>
+                {authMethod === "password" && (
+                  <Field
+                    label="First password"
+                    hint="At least 6 characters. Share it with them yourself; no email is sent."
+                    className="mt-3"
+                  >
+                    <input
+                      name="password"
+                      type="password"
+                      minLength={6}
+                      autoComplete="new-password"
+                      className={inputClass}
+                    />
+                  </Field>
+                )}
               </div>
-              {authMethod === "password" && (
-                <Field
-                  label="First password"
-                  hint="At least 6 characters. Share it with them yourself; no email is sent."
-                >
-                  <input name="password" type="password" minLength={6} autoComplete="new-password" className={inputClass} />
-                </Field>
-              )}
-            </>
-          ) : (
-            // Kept in the submission (the email identifies who is being saved), not editable.
-            <input type="hidden" name="email" value={initialValues.email} />
-          )}
+            )}
 
-          <Field label="Display name">
-            <input
-              name="display_name"
-              defaultValue={initialValues.display_name ?? ""}
-              placeholder="e.g. Ahmed Javed"
-              className={inputClass}
-            />
-          </Field>
-
-          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Role" required>
               <select name="role_id" required defaultValue={initialValues.role_id ?? ""} className={inputClass}>
                 <option value="" disabled>
@@ -238,105 +311,59 @@ export function UserFormPanel({
                 ))}
               </select>
             </Field>
-            <Field label="Department">
-              <select name="department_id" defaultValue={initialValues.department_id ?? ""} className={inputClass}>
-                <option value="">None</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-medium text-slate-700">Status</span>
+              <input type="hidden" name="status" value={status} />
+              <div role="radiogroup" aria-label="Status" className="inline-flex rounded-full bg-white p-1 ring-1 ring-slate-200">
+                {STATUSES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    role="radio"
+                    aria-checked={status === s}
+                    onClick={() => setStatus(s)}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                      status === s ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        s === "Active" ? "bg-emerald-400" : s === "Suspended" ? "bg-amber-400" : "bg-slate-400"
+                      }`}
+                    />
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Section>
+
+          {/* Additional Info */}
+          <Section title="Additional Info" description="Optional — fill in what's relevant.">
+            <Field label="Date of joining">
+              <input
+                name="date_of_joining"
+                type="date"
+                defaultValue={initialValues.date_of_joining ?? ""}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Employment type">
+              <select name="employment_type" defaultValue={initialValues.employment_type ?? ""} className={inputClass}>
+                <option value="">Not set</option>
+                {EMPLOYMENT_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
                   </option>
                 ))}
               </select>
             </Field>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {/* Pending Microsoft invites can't carry a site yet (invited_users has no site_id). */}
-            {!isInvite && (
-              <Field label="Site">
-                <select name="site_id" defaultValue={initialValues.site_id ?? ""} className={inputClass}>
-                  <option value="">None</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            <Field label="Designation" className={isInvite ? "sm:col-span-2" : ""}>
-              <input
-                name="designation"
-                defaultValue={initialValues.designation ?? ""}
-                placeholder="e.g. IT Officer"
-                className={inputClass}
-              />
+            <Field label="Notes">
+              <textarea name="notes" defaultValue={initialValues.notes ?? ""} rows={2} className={inputClass} />
             </Field>
-          </div>
-
-          {/* Status */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-700">Status</span>
-            <input type="hidden" name="status" value={status} />
-            <div role="radiogroup" aria-label="Status" className="inline-flex rounded-lg bg-slate-100 p-1">
-              {STATUSES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={status === s}
-                  onClick={() => setStatus(s)}
-                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    status === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      s === "Active" ? "bg-emerald-500" : s === "Suspended" ? "bg-amber-500" : "bg-slate-400"
-                    }`}
-                  />
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* The rest, folded away */}
-          <details open={mode === "new" || hasMoreDetails} className="group rounded-xl border border-slate-200">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              More details
-              <span className="text-xs text-slate-400 group-open:hidden">Employee ID, joining date, notes…</span>
-            </summary>
-            <div className="space-y-4 border-t border-slate-100 px-4 py-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Employee ID">
-                  <input name="employee_code" defaultValue={initialValues.employee_code ?? ""} className={inputClass} />
-                </Field>
-                <Field label="Date of joining">
-                  <input
-                    name="date_of_joining"
-                    type="date"
-                    defaultValue={initialValues.date_of_joining ?? ""}
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
-              <Field label="Employment type">
-                <select name="employment_type" defaultValue={initialValues.employment_type ?? ""} className={inputClass}>
-                  <option value="">Not set</option>
-                  {EMPLOYMENT_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Notes">
-                <textarea name="notes" defaultValue={initialValues.notes ?? ""} rows={2} className={inputClass} />
-              </Field>
-            </div>
-          </details>
+          </Section>
         </form>
 
         {/* Reset password: only for email & password users */}
@@ -358,7 +385,7 @@ export function UserFormPanel({
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="shrink-0 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Set
               </button>
@@ -372,7 +399,7 @@ export function UserFormPanel({
           <button
             type="button"
             onClick={close}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Cancel
           </button>
@@ -380,7 +407,7 @@ export function UserFormPanel({
             type="submit"
             form="user-form"
             disabled={isPending}
-            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-full bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isPending ? "Saving…" : mode === "new" ? "Add user" : "Save"}
           </button>

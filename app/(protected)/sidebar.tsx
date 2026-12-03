@@ -243,6 +243,7 @@ export function Sidebar({
       icon: BuildingIcon,
       children: [
         { href: "/hr/dashboard", label: "Dashboard", permission: "module:hr" },
+        { href: "/hr/employees", label: "Employees", permission: "module:hr" },
         { href: "/hr/feedback", label: "Ticket Queue", permission: "hr.tickets.read" },
         {
           href: "/hr/onboarding",
