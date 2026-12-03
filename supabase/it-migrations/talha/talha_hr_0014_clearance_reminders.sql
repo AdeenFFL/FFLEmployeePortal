@@ -1,6 +1,9 @@
 -- talha_hr_0014: reminders for clearance parts that wait too long.
 -- Depends on talha_hr_0001 (hr.clearance_*), talha_hr_0012 (signers notified on forward) and
 -- 0029 (it.notify).
+-- Applied to live DB: YES (confirmed 2026-12-03 by Adeen, read-only check: the table exists) —
+-- but the one-time cron.schedule() call in this file's own header below is a separate, manual
+-- step; confirm it was actually scheduled, this check only confirms the table/function exist.
 --
 -- A daily sweep finds every request In Clearance that was forwarded more than 3 days ago and every
 -- part still not signed or skipped, and reminds that part's signers in the portal (bell) and by

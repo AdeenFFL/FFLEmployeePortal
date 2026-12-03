@@ -2,6 +2,7 @@
 -- Depends on talha_hr_0001..0014 (hr.clearance_*), talha_it_0004 (it.asset_assignments),
 -- talha_it_0008 (it.search_people), javaria_it_0002 (it.onboarding_offboarding) and
 -- javaria_it_0010 (it.demands).
+-- Applied to live DB: YES (confirmed 2026-12-03 by Adeen, read-only check: hr.leaving_people exists)
 --
 -- "Leaving" = the person has a clearance request that is Submitted or In Clearance.
 -- "Left"    = the person has a Completed clearance whose last working day has passed (and they

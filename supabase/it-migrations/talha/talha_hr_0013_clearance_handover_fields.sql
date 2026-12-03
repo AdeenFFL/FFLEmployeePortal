@@ -1,6 +1,7 @@
 -- talha_hr_0013: two more page-one details the HR signer fills in (form HR/002):
 --   "Handing over done to Mr. / Ms." and "Email forwarding to".
 -- Depends on talha_hr_0007 (hr.clearance_hr_details, hr.save_clearance_details).
+-- Applied to live DB: YES (confirmed 2026-12-03 by Adeen, read-only check: the column exists)
 --
 -- The save function gets two new parameters, so the old signature is dropped and the function is
 -- created again with the same checks plus the two new fields.
