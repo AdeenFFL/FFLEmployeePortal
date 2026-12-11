@@ -14,6 +14,7 @@ import {
   LogoutIcon,
   TicketIcon,
   HelpCircleIcon,
+  ShieldIcon,
 } from "@/components/icons";
 
 type IconComponent = (props: { className?: string }) => React.ReactElement;
@@ -274,6 +275,17 @@ export function Sidebar({
           ],
         },
         // (IT Roles & Permissions is listed once, above — shared by both IT tracks.)
+      ],
+    },
+    // HSE Management (Talha, talha_hse_0001): BBC observations for every employee; HSE
+    // Settings (plant HSE Managers / Officers, department Heads / DMs) for the HSE admin.
+    {
+      type: "group",
+      label: "HSE Management",
+      icon: ShieldIcon,
+      children: [
+        { href: "/hse/bbc", label: "BBC", permission: "hse.bbc.post" },
+        { href: "/hse/settings", label: "HSE Settings", permission: "hse.settings.manage" },
       ],
     },
     {

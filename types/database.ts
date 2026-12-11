@@ -1028,6 +1028,44 @@ export type AssetValue = {
   updated_by: string | null;
 };
 
+// HSE Management (talha_hse_0001).
+export type HseContactRole = "hse_manager" | "hse_officer" | "dept_head" | "dept_dm";
+export type HseBbcStatus = "Open" | "Closed";
+export type HseBbcObservation = {
+  id: string;
+  bbc_number: string;
+  posted_at: string;
+  observer_person_id: string;
+  observer_name: string;
+  observer_code: string | null;
+  observer_designation: string | null;
+  observer_department_id: string | null;
+  observer_department: string | null;
+  observer_site_id: string | null;
+  observer_site: string | null;
+  site_id: string;
+  site_name: string;
+  department_id: string;
+  department_name: string;
+  location: string;
+  related_to: string;
+  category: string;
+  details: string;
+  action_taken: string | null;
+  status: HseBbcStatus;
+  closed_by_observer: boolean;
+  closed_by: string | null;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  closing_remarks: string | null;
+  attachment_path: string;
+  attachment_name: string | null;
+  attachment_type: string | null;
+  attachment_size: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -2712,6 +2750,93 @@ export type Database = {
           p_returned_date?: string;
           p_remarks?: string;
         };
+        Returns: undefined;
+      };
+    };
+  };
+  // HSE Management (talha_hse_0001). BBC rows are read directly only by their observer (RLS);
+  // everything else goes through the hse.* functions below.
+  hse: {
+    Tables: {
+      bbc_observations: {
+        Row: HseBbcObservation;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      list_units: {
+        Args: Record<string, never>;
+        Returns: { id: string; name: string; type: string }[];
+      };
+      my_observer_profile: {
+        Args: Record<string, never>;
+        Returns: {
+          person_id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+          department_id: string | null;
+          department_name: string | null;
+          site_id: string | null;
+          site_name: string | null;
+        }[];
+      };
+      submit_bbc: {
+        Args: {
+          p_site_id: string;
+          p_department_id: string;
+          p_location: string;
+          p_related_to: string;
+          p_category: string;
+          p_details: string;
+          p_action_taken: string | null;
+          p_status: string;
+          p_attachment_path: string;
+          p_attachment_name: string | null;
+          p_attachment_type: string | null;
+          p_attachment_size: number | null;
+        };
+        Returns: string;
+      };
+      list_contacts: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          role: HseContactRole;
+          site_id: string;
+          site_name: string;
+          department_id: string | null;
+          department_name: string | null;
+          person_id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+          person_status: string;
+        }[];
+      };
+      search_people: {
+        Args: { p_query: string; p_limit?: number };
+        Returns: {
+          person_id: string;
+          full_name: string;
+          employee_code: string | null;
+          designation: string | null;
+        }[];
+      };
+      add_contact: {
+        Args: {
+          p_role: HseContactRole;
+          p_site_id: string;
+          p_department_id: string | null;
+          p_person_id: string;
+        };
+        Returns: undefined;
+      };
+      remove_contact: {
+        Args: { p_contact_id: string };
         Returns: undefined;
       };
     };

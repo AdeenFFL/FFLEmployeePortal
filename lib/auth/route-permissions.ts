@@ -119,6 +119,9 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   // the /it/* entries so the more specific ones above win first (permissionKeyForPath returns
   // the first match in insertion order).
   "/it": "module:it",
+  // HSE Management (talha_hse_0001). Settings before the /hse catch-all.
+  "/hse/settings": "hse.settings.manage",
+  "/hse": "hse.bbc.post",
   "/admin/users": "route:/admin/users",
   "/admin/roles": "route:/admin/roles",
   "/admin/departments": "route:/admin/departments",
