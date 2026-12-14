@@ -16,6 +16,25 @@ export const BBC_CATEGORIES = [
 
 export const BBC_STATUSES = ["Open", "Closed"] as const;
 
+// One look for every HSE page: a colour and a short hint per category.
+export const BBC_CATEGORY_STYLES: Record<
+  string,
+  { tag: string; hint: string }
+> = {
+  "Unsafe Behaviour": {
+    tag: "bg-amber-50 text-amber-800 ring-amber-200",
+    hint: "Someone working unsafely",
+  },
+  "Unsafe Condition": {
+    tag: "bg-orange-50 text-orange-800 ring-orange-200",
+    hint: "A hazard in the place or equipment",
+  },
+  "Near Miss": {
+    tag: "bg-red-50 text-red-700 ring-red-200",
+    hint: "Almost caused harm",
+  },
+};
+
 export const BBC_MEDIA_BUCKET = "hse-bbc-media";
 
 // 100 MB, the bucket's limit.

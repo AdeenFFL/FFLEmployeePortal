@@ -2,15 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
-import { StatusPill } from "@/components/status-pill";
 import { UserIcon } from "@/components/icons";
+import { BBC_MEDIA_BUCKET, formatFileSize, formatPosted } from "@/lib/hse/bbc";
 import {
-  BBC_MEDIA_BUCKET,
-  daysSince,
-  formatFileSize,
-  formatPosted,
-  openForText,
-} from "@/lib/hse/bbc";
+  BbcStatusTag,
+  CategoryTag,
+  RelatedToText,
+} from "../../_components/hse-ui";
 import { CloseBbcForm } from "./close-form";
 
 const card = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
@@ -72,18 +70,8 @@ export default async function BbcDetailPage({
         <h1 className="text-base font-semibold text-slate-900">
           {b.bbc_number}
         </h1>
-        {b.status === "Open" ? (
-          <>
-            <StatusPill label="Open" tone="warning" />
-            <span
-              className={`text-xs ${daysSince(b.posted_at) > 7 ? "font-medium text-red-600" : "text-slate-500"}`}
-            >
-              {openForText(b.posted_at)}
-            </span>
-          </>
-        ) : (
-          <StatusPill label="Closed" tone="positive" />
-        )}
+        <BbcStatusTag status={b.status} postedAt={b.posted_at} />
+        <CategoryTag category={b.category} />
       </div>
 
       <div className="flex flex-col gap-4">
@@ -171,7 +159,10 @@ export default async function BbcDetailPage({
             </Field>
             <Field label="Location / area">{b.location}</Field>
             <Field label="Related to · Category">
-              {b.related_to} · {b.category}
+              <span className="flex flex-wrap items-center gap-2">
+                <RelatedToText relatedTo={b.related_to} />
+                <CategoryTag category={b.category} />
+              </span>
             </Field>
           </dl>
 

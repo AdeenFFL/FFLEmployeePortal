@@ -5,11 +5,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
   BBC_CATEGORIES,
+  BBC_CATEGORY_STYLES,
   BBC_MAX_FILE_BYTES,
   BBC_MEDIA_BUCKET,
   BBC_RELATED_TO,
   formatFileSize,
 } from "@/lib/hse/bbc";
+import { CheckIcon, PlusIcon } from "@/components/icons";
 import { submitBbc } from "../actions";
 
 type Profile = {
@@ -31,40 +33,143 @@ type Uploaded = {
   previewUrl: string;
 };
 
-const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
-const labelClass = "text-sm font-medium text-slate-700";
+type Field =
+  | "file"
+  | "site"
+  | "department"
+  | "location"
+  | "relatedTo"
+  | "category"
+  | "details";
+type Errors = Partial<Record<Field, string>>;
 
-// One choice from a short list, as pills (a radio group).
-function ChoicePills({
+// The cards, one at a time. Next checks the card; swipe left / right on a phone = Next / Back.
+const STEPS = ["Photo", "Where", "What", "Action", "Review"] as const;
+const LAST = STEPS.length - 1;
+
+const inputBase =
+  "w-full rounded-lg border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-1 disabled:bg-slate-50";
+function inputClass(bad: boolean) {
+  return `${inputBase} ${
+    bad
+      ? "border-red-400 focus:border-red-500 focus:ring-red-500"
+      : "border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+  }`;
+}
+
+function Label({
+  children,
+  required = false,
+  hint,
+}: {
+  children: React.ReactNode;
+  required?: boolean;
+  hint?: string;
+}) {
+  return (
+    <span className="text-sm font-medium text-slate-700">
+      {children}
+      {required && (
+        <span className="ml-0.5 text-red-600" aria-hidden="true">
+          *
+        </span>
+      )}
+      {hint && <span className="ml-1 font-normal text-slate-400">{hint}</span>}
+    </span>
+  );
+}
+
+// The red note under a field that is missing.
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <span className="text-xs font-medium text-red-600">{message}</span>;
+}
+
+function Counter({ value, max }: { value: string; max: number }) {
+  return (
+    <span className="text-xs text-slate-400">
+      {value.length}/{max}
+    </span>
+  );
+}
+
+// One choice from a short list, as tap cards (a radio group).
+function ChoiceCards({
+  id,
   name,
   options,
   value,
   onChange,
+  hint,
+  disabled,
+  bad,
+  columns,
 }: {
+  id: string;
   name: string;
   options: readonly string[];
   value: string;
   onChange: (v: string) => void;
+  hint?: (o: string) => string | undefined;
+  disabled: boolean;
+  bad: boolean;
+  columns: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={name} className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          role="radio"
-          aria-checked={value === o}
-          onClick={() => onChange(o)}
-          className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset ${
-            value === o
-              ? "bg-blue-100 text-blue-800 ring-blue-200"
-              : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-          }`}
-        >
-          {o}
-        </button>
-      ))}
+    <div
+      id={id}
+      tabIndex={-1}
+      role="radiogroup"
+      aria-label={name}
+      className={`grid gap-2 rounded-xl focus:outline-none ${columns} ${
+        bad ? "ring-2 ring-red-300 ring-offset-2" : ""
+      }`}
+    >
+      {options.map((o) => {
+        const selected = value === o;
+        return (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            disabled={disabled}
+            onClick={() => onChange(o)}
+            className={`rounded-xl border px-3 py-2.5 text-left text-sm disabled:opacity-60 ${
+              selected
+                ? "border-blue-300 bg-blue-100 text-blue-800"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <span className="block font-medium">{o}</span>
+            {hint?.(o) && (
+              <span
+                className={`block text-xs ${selected ? "text-blue-700" : "text-slate-500"}`}
+              >
+                {hint(o)}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// One row of the Review card.
+function ReviewRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[7rem_1fr] gap-2 py-2 text-sm">
+      <dt className="text-slate-500">{label}</dt>
+      <dd className="min-w-0 whitespace-pre-wrap break-words text-slate-800">
+        {children}
+      </dd>
     </div>
   );
 }
@@ -81,9 +186,17 @@ export function BbcForm({
   plants: Unit[];
   departments: Unit[];
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const dragX = useRef(0);
+  // Which way the last move went (1 = next, -1 = back), for the slide-in.
+  const slideDir = useRef<0 | 1 | -1>(0);
+  const [step, setStep] = useState(0);
   const [file, setFile] = useState<Uploaded | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [siteId, setSiteId] = useState(
     profile.site_id && plants.some((p) => p.id === profile.site_id)
       ? profile.site_id
@@ -96,6 +209,7 @@ export function BbcForm({
   const [details, setDetails] = useState("");
   const [actionTaken, setActionTaken] = useState("");
   const [status, setStatus] = useState<"Open" | "Closed">("Open");
+  const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -108,27 +222,56 @@ export function BbcForm({
     };
   }, [file?.previewUrl]);
 
+  // Slide the new card in from the side it came from (skipped with "Reduce motion").
+  useEffect(() => {
+    const dir = slideDir.current;
+    slideDir.current = 0;
+    const el = cardRef.current;
+    if (!dir || !el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate(
+      [
+        { transform: `translateX(${dir * 48}px)`, opacity: 0 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+  }, [step]);
+
+  // Change card; remembers the direction for the slide-in.
+  function move(target: number) {
+    if (target !== step) slideDir.current = target > step ? 1 : -1;
+    setStep(target);
+  }
+
+  function clearError(field: Field) {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   async function removeUploaded(path: string) {
     // Best effort: an unposted upload in the observer's own folder may be deleted.
     await createClient().storage.from(BBC_MEDIA_BUCKET).remove([path]);
   }
 
-  async function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0];
-    e.target.value = "";
-    if (!picked) return;
+  async function uploadFile(picked: File) {
     setError(null);
     if (
       !picked.type.startsWith("image/") &&
       !picked.type.startsWith("video/")
     ) {
-      setError("Please choose a photo or a video.");
+      setErrors((e) => ({ ...e, file: "Please choose a photo or a video." }));
       return;
     }
     if (picked.size > BBC_MAX_FILE_BYTES) {
-      setError(
-        `The file is ${formatFileSize(picked.size)}. The limit is 100 MB.`,
-      );
+      setErrors((e) => ({
+        ...e,
+        file: `The file is ${formatFileSize(picked.size)}. The limit is 100 MB.`,
+      }));
       return;
     }
 
@@ -142,7 +285,10 @@ export function BbcForm({
         .storage.from(BBC_MEDIA_BUCKET)
         .upload(path, picked, { contentType: picked.type, upsert: false });
       if (uploadError) {
-        setError(`Upload failed: ${uploadError.message}`);
+        setErrors((e) => ({
+          ...e,
+          file: `Upload failed: ${uploadError.message}`,
+        }));
         return;
       }
       if (file) void removeUploaded(file.path);
@@ -153,20 +299,146 @@ export function BbcForm({
         size: picked.size,
         previewUrl: URL.createObjectURL(picked),
       });
+      clearError("file");
     } catch {
-      setError("Upload failed. Please check your connection and try again.");
+      setErrors((e) => ({
+        ...e,
+        file: "Upload failed. Please check your connection and try again.",
+      }));
     } finally {
       setUploading(false);
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (picked) void uploadFile(picked);
+  }
+
+  // What is missing on one card (the Action card and Review never block).
+  function check(s: number): Errors {
+    const found: Errors = {};
+    if (s === 0 && !file) found.file = "Please add a photo or video.";
+    if (s === 1) {
+      if (!siteId) found.site = "Choose the plant.";
+      if (!departmentId) found.department = "Choose the department.";
+      if (location.trim().length < 2)
+        found.location = "Write where it was (at least 2 letters).";
+    }
+    if (s === 2) {
+      if (!relatedTo) found.relatedTo = "Choose what it is related to.";
+      if (!category) found.category = "Choose the category.";
+      if (details.trim().length < 5)
+        found.details = "Describe what you saw (at least 5 letters).";
+    }
+    return found;
+  }
+
+  // Show the notes and put the cursor on the first missing field.
+  function showMissing(found: Errors) {
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`bbc-${first}`);
+      el?.scrollIntoView({ block: "center" });
+      el?.focus({ preventScroll: true });
+    });
+  }
+
+  function goTo(target: number) {
     setError(null);
-    if (!file) {
-      setError("Please upload a photo or video first.");
+    if (target <= step) {
+      move(target);
       return;
     }
+    // Forward: every card on the way must be complete.
+    for (let s = step; s < target; s++) {
+      const found = check(s);
+      if (Object.keys(found).length > 0) {
+        move(s);
+        showMissing(found);
+        return;
+      }
+    }
+    setErrors({});
+    move(target);
+    window.scrollTo({ top: 0 });
+  }
+
+  function next() {
+    if (step < LAST) goTo(step + 1);
+  }
+  function back() {
+    if (step > 0) goTo(step - 1);
+  }
+
+  // Swipe on a phone; not while typing or watching the video.
+  function onTouchStart(e: React.TouchEvent) {
+    const target = e.target as HTMLElement;
+    if (target.closest("input, textarea, select, video")) {
+      touchStart.current = null;
+      return;
+    }
+    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }
+  // The card follows the finger a little while swiping sideways.
+  function onTouchMove(e: React.TouchEvent) {
+    const start = touchStart.current;
+    const el = cardRef.current;
+    if (!start || !el || isPending || uploading) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+    if (Math.abs(dx) < Math.abs(dy)) return;
+    dragX.current = dx * 0.35;
+    el.style.transform = `translateX(${dragX.current}px)`;
+  }
+  function onTouchEnd(e: React.TouchEvent) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const el = cardRef.current;
+    const offset = dragX.current;
+    dragX.current = 0;
+    if (el) el.style.transform = "";
+    if (!start) return;
+
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const swiped =
+      !isPending &&
+      !uploading &&
+      Math.abs(dx) >= 60 &&
+      Math.abs(dx) >= Math.abs(dy) * 1.5;
+    if (swiped) {
+      if (dx < 0) next();
+      else back();
+    }
+    // Did not move to another card (too short, first / last card, or something missing):
+    // spring back into place.
+    if (slideDir.current === 0 && el && offset !== 0) {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      el.animate(
+        [
+          { transform: `translateX(${offset}px)` },
+          { transform: "translateX(0)" },
+        ],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
+  }
+
+  function handleSubmit() {
+    setError(null);
+    for (let s = 0; s < LAST; s++) {
+      const found = check(s);
+      if (Object.keys(found).length > 0) {
+        move(s);
+        showMissing(found);
+        return;
+      }
+    }
+    if (!file) return;
     startTransition(async () => {
       try {
         const result = await submitBbc({
@@ -200,20 +472,25 @@ export function BbcForm({
     setDetails("");
     setActionTaken("");
     setStatus("Open");
+    setErrors({});
     setError(null);
+    setStep(0);
     setPosted(false);
   }
 
   if (posted) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-6 py-10 text-center">
-        <span className="text-3xl" aria-hidden="true">
-          ✅
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-10 text-center">
+        <span
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"
+          aria-hidden="true"
+        >
+          <CheckIcon className="h-6 w-6" />
         </span>
-        <p className="text-base font-semibold text-green-800">
+        <p className="text-base font-semibold text-emerald-800">
           BBC submitted. Thank you!
         </p>
-        <p className="text-sm text-green-700">
+        <p className="text-sm text-emerald-700">
           The plant HSE team has been notified.
         </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -237,11 +514,29 @@ export function BbcForm({
 
   const busy = isPending || uploading;
   const isImage = file?.type.startsWith("image/");
+  const plantName = plants.find((p) => p.id === siteId)?.name ?? "—";
+  const departmentName =
+    departments.find((d) => d.id === departmentId)?.name ?? "—";
+  const initials = profile.full_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+
+  const pillBtn =
+    "rounded-full px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {/* The observer, from the profile. */}
-      <section className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800"
+          aria-hidden="true"
+        >
+          {initials || "?"}
+        </span>
         <div className="min-w-0">
           <p className="font-semibold text-slate-900">{profile.full_name}</p>
           <p className="text-xs text-slate-500">
@@ -260,222 +555,495 @@ export function BbcForm({
         </p>
       </section>
 
-      <section className="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        {/* 1. Photo or video, first. */}
-        <div className="flex flex-col gap-2">
-          <span className={labelClass}>Photo or video</span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*,video/*"
-            onChange={handlePick}
-            disabled={busy}
-            className="hidden"
-          />
-          {file ? (
-            <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center">
-              {isImage ? (
-                // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file
-                <img
-                  src={file.previewUrl}
-                  alt="Your upload"
-                  className="max-h-40 rounded-md object-contain"
-                />
-              ) : (
-                <video
-                  src={file.previewUrl}
-                  controls
-                  className="max-h-40 rounded-md"
-                />
-              )}
-              <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                <span className="truncate text-slate-800">{file.name}</span>
-                <span className="text-xs text-slate-500">
-                  {formatFileSize(file.size)} · uploaded
-                </span>
-              </div>
+      {/* Progress: tap a finished step to go back to it. */}
+      <ol className="grid grid-cols-5 gap-1.5" aria-label="Steps">
+        {STEPS.map((label, i) => {
+          const current = i === step;
+          const finished = i < step;
+          return (
+            <li key={label}>
               <button
                 type="button"
-                onClick={() => fileRef.current?.click()}
+                onClick={() => goTo(i)}
                 disabled={busy}
-                className="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                aria-current={current ? "step" : undefined}
+                className="flex w-full flex-col gap-1 text-left disabled:cursor-not-allowed"
               >
-                Change
+                <span
+                  className={`h-1.5 rounded-full ${
+                    current
+                      ? "bg-blue-600"
+                      : finished
+                        ? "bg-emerald-500"
+                        : "bg-slate-200"
+                  }`}
+                />
+                <span
+                  className={`truncate text-xs ${
+                    current
+                      ? "font-semibold text-blue-800"
+                      : finished
+                        ? "text-emerald-700"
+                        : "text-slate-400"
+                  }`}
+                >
+                  {finished ? "✓ " : ""}
+                  {label}
+                </span>
               </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* The current card. */}
+      <section
+        ref={cardRef}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        className="flex min-h-[22rem] touch-pan-y flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      >
+        <h2 className="text-sm font-semibold text-slate-900">
+          <span className="mr-2 text-xs font-medium text-slate-400">
+            {step + 1}/{STEPS.length}
+          </span>
+          {
+            [
+              "Photo or video",
+              "Where was it?",
+              "What did you see?",
+              "Action and status",
+              "Check and submit",
+            ][step]
+          }
+        </h2>
+
+        {/* 1. Photo or video. */}
+        {step === 0 && (
+          <div className="flex flex-col gap-3">
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*,video/*"
+              capture="environment"
+              onChange={handlePick}
+              disabled={busy}
+              className="hidden"
+            />
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/*,video/*"
+              onChange={handlePick}
+              disabled={busy}
+              className="hidden"
+            />
+
+            {file && (
+              <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center">
+                {isImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file
+                  <img
+                    src={file.previewUrl}
+                    alt="Your upload"
+                    className="max-h-56 rounded-md object-contain"
+                  />
+                ) : (
+                  <video
+                    src={file.previewUrl}
+                    controls
+                    className="max-h-56 rounded-md"
+                  />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+                  <span className="truncate text-slate-800">{file.name}</span>
+                  <span className="text-xs text-emerald-700">
+                    ✓ Uploaded · {formatFileSize(file.size)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Drop a file here on a computer; on a phone, the two buttons below. */}
+            <div
+              id="bbc-file"
+              tabIndex={-1}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped && !busy) void uploadFile(dropped);
+              }}
+              className={`flex flex-col items-center gap-3 rounded-lg border-2 border-dashed px-4 py-8 text-center focus:outline-none ${
+                errors.file
+                  ? "border-red-300 bg-red-50/40"
+                  : dragOver
+                    ? "border-blue-400 bg-blue-50"
+                    : "border-slate-300"
+              }`}
+            >
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700"
+                aria-hidden="true"
+              >
+                <PlusIcon className="h-5 w-5" />
+              </span>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => cameraRef.current?.click()}
+                  disabled={busy}
+                  className={`${pillBtn} bg-blue-600 text-white shadow-sm hover:bg-blue-700`}
+                >
+                  {uploading
+                    ? "Uploading…"
+                    : file
+                      ? "Take another"
+                      : "Take photo / video"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => galleryRef.current?.click()}
+                  disabled={busy}
+                  className={`${pillBtn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
+                >
+                  Choose from gallery
+                </button>
+              </div>
+              <span className="text-xs text-slate-500">
+                Or drop a file here · up to 100 MB
+              </span>
             </div>
+            <FieldError message={errors.file} />
+          </div>
+        )}
+
+        {/* 2. Where. */}
+        {step === 1 && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <Label required>Plant</Label>
+              <select
+                id="bbc-site"
+                value={siteId}
+                onChange={(e) => {
+                  setSiteId(e.target.value);
+                  clearError("site");
+                }}
+                disabled={busy}
+                className={inputClass(Boolean(errors.site))}
+              >
+                <option value="">Choose a plant</option>
+                {plants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError message={errors.site} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <Label required>Department</Label>
+              <select
+                id="bbc-department"
+                value={departmentId}
+                onChange={(e) => {
+                  setDepartmentId(e.target.value);
+                  clearError("department");
+                }}
+                disabled={busy}
+                className={inputClass(Boolean(errors.department))}
+              >
+                <option value="">Choose a department</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError message={errors.department} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <Label required>Location / area</Label>
+              <input
+                id="bbc-location"
+                value={location}
+                onChange={(e) => {
+                  setLocation(e.target.value);
+                  if (e.target.value.trim().length >= 2) clearError("location");
+                }}
+                maxLength={200}
+                placeholder="e.g. Boiler house, near gate 2"
+                disabled={busy}
+                className={inputClass(Boolean(errors.location))}
+              />
+              <span className="flex items-start justify-between gap-2">
+                <FieldError message={errors.location} />
+                <span className="ml-auto">
+                  <Counter value={location} max={200} />
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+
+        {/* 3. What. */}
+        {step === 2 && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label required>Related to</Label>
+              <ChoiceCards
+                id="bbc-relatedTo"
+                name="Related to"
+                options={BBC_RELATED_TO}
+                value={relatedTo}
+                onChange={(v) => {
+                  setRelatedTo(v);
+                  clearError("relatedTo");
+                }}
+                disabled={busy}
+                bad={Boolean(errors.relatedTo)}
+                columns="grid-cols-2 sm:grid-cols-3"
+              />
+              <FieldError message={errors.relatedTo} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label required>Category</Label>
+              <ChoiceCards
+                id="bbc-category"
+                name="Category"
+                options={BBC_CATEGORIES}
+                value={category}
+                onChange={(v) => {
+                  setCategory(v);
+                  clearError("category");
+                }}
+                hint={(o) => BBC_CATEGORY_STYLES[o]?.hint}
+                disabled={busy}
+                bad={Boolean(errors.category)}
+                columns="grid-cols-1 sm:grid-cols-3"
+              />
+              <FieldError message={errors.category} />
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <Label required>Details</Label>
+              <textarea
+                id="bbc-details"
+                value={details}
+                onChange={(e) => {
+                  setDetails(e.target.value);
+                  if (e.target.value.trim().length >= 5) clearError("details");
+                }}
+                rows={4}
+                maxLength={4000}
+                placeholder="What did you see? Who or what was at risk?"
+                disabled={busy}
+                className={inputClass(Boolean(errors.details))}
+              />
+              <span className="flex items-start justify-between gap-2">
+                <FieldError message={errors.details} />
+                <span className="ml-auto">
+                  <Counter value={details} max={4000} />
+                </span>
+              </span>
+            </label>
+          </div>
+        )}
+
+        {/* 4. Action and status: Closed only when the observer resolved it (action written). */}
+        {step === 3 && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <Label hint="(only if you acted yourself)">Action taken</Label>
+              <textarea
+                value={actionTaken}
+                onChange={(e) => {
+                  setActionTaken(e.target.value);
+                  if (!e.target.value.trim()) setStatus("Open");
+                }}
+                rows={3}
+                maxLength={2000}
+                placeholder="e.g. Asked him to wear gloves; put a sign on the wet floor"
+                disabled={busy}
+                className={inputClass(false)}
+              />
+              <span className="self-end">
+                <Counter value={actionTaken} max={2000} />
+              </span>
+            </label>
+            <div className="flex flex-col gap-2">
+              <Label required>Status</Label>
+              <div
+                role="radiogroup"
+                aria-label="Status"
+                className="grid gap-2 sm:grid-cols-2"
+              >
+                {(
+                  [
+                    ["Open", "The plant HSE Manager will follow it up"],
+                    ["Closed", "I fixed it myself (write the action above)"],
+                  ] as const
+                ).map(([s, hint]) => {
+                  const blocked = s === "Closed" && !actionTaken.trim();
+                  const selected = status === s;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={busy || blocked}
+                      onClick={() => setStatus(s)}
+                      className={`rounded-xl border px-3 py-2.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+                        selected
+                          ? "border-blue-300 bg-blue-100 text-blue-800"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="block font-medium">{s}</span>
+                      <span
+                        className={`block text-xs ${selected ? "text-blue-700" : "text-slate-500"}`}
+                      >
+                        {hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. Review. */}
+        {step === 4 && (
+          <div className="flex flex-col gap-3">
+            {file && (
+              <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">
+                {isImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local preview of the picked file
+                  <img
+                    src={file.previewUrl}
+                    alt="Your upload"
+                    className="h-16 w-16 rounded-md object-cover"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-500">
+                    Video
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+                  {file.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goTo(0)}
+                  className="text-xs font-medium text-blue-700 hover:underline"
+                >
+                  Edit
+                </button>
+              </div>
+            )}
+            {(
+              [
+                [
+                  1,
+                  [
+                    ["Plant", plantName],
+                    ["Department", departmentName],
+                    ["Location", location.trim()],
+                  ],
+                ],
+                [
+                  2,
+                  [
+                    ["Related to", relatedTo],
+                    ["Category", category],
+                    ["Details", details.trim()],
+                  ],
+                ],
+                [
+                  3,
+                  [
+                    ["Action taken", actionTaken.trim() || "None"],
+                    ["Status", status],
+                  ],
+                ],
+              ] as const
+            ).map(([target, rows]) => (
+              <div
+                key={target}
+                className="rounded-lg border border-slate-200 px-3"
+              >
+                <dl className="divide-y divide-slate-100">
+                  {rows.map(([label, value]) => (
+                    <ReviewRow key={label} label={label}>
+                      {value}
+                    </ReviewRow>
+                  ))}
+                </dl>
+                <div className="flex justify-end pb-2">
+                  <button
+                    type="button"
+                    onClick={() => goTo(target)}
+                    className="text-xs font-medium text-blue-700 hover:underline"
+                  >
+                    Edit
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Back / Next, always at the bottom of the screen. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 sm:mx-0 sm:rounded-xl sm:border">
+        {error && (
+          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={back}
+            disabled={busy || step === 0}
+            className={`${pillBtn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 ${
+              step === 0 ? "invisible" : ""
+            }`}
+          >
+            ← Back
+          </button>
+          <span className="text-xs text-slate-400 sm:hidden">
+            Swipe to move
+          </span>
+          {step < LAST ? (
+            <button
+              type="button"
+              onClick={next}
+              disabled={busy}
+              className={`${pillBtn} bg-blue-600 px-6 text-white shadow-sm hover:bg-blue-700`}
+            >
+              {uploading ? "Uploading…" : "Next →"}
+            </button>
           ) : (
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
+              onClick={handleSubmit}
               disabled={busy}
-              className="flex flex-col items-center gap-1 rounded-lg border-2 border-dashed border-slate-300 px-4 py-8 text-sm text-slate-600 hover:border-blue-400 hover:bg-blue-50/40 disabled:opacity-60"
+              className={`${pillBtn} bg-blue-600 px-6 text-white shadow-sm hover:bg-blue-700`}
             >
-              <span className="text-2xl" aria-hidden="true">
-                📷
-              </span>
-              <span className="font-medium">
-                {uploading ? "Uploading…" : "Take or choose a photo / video"}
-              </span>
-              <span className="text-xs text-slate-500">Up to 100 MB</span>
+              {isPending ? "Submitting…" : "Submit BBC"}
             </button>
           )}
         </div>
-
-        {/* 2. Plant and department. */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Observation plant</span>
-            <select
-              value={siteId}
-              onChange={(e) => setSiteId(e.target.value)}
-              disabled={busy}
-              className={inputClass}
-            >
-              <option value="">Choose a plant</option>
-              {plants.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>Observation department</span>
-            <select
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-              disabled={busy}
-              className={inputClass}
-            >
-              <option value="">Choose a department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* 3. Location. */}
-        <label className="flex flex-col gap-1.5">
-          <span className={labelClass}>Location / area</span>
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            maxLength={200}
-            placeholder="e.g. Boiler house, near gate 2"
-            disabled={busy}
-            className={inputClass}
-          />
-        </label>
-
-        {/* 4. Related to and category. */}
-        <div className="flex flex-col gap-2">
-          <span className={labelClass}>Related to</span>
-          <ChoicePills
-            name="Related to"
-            options={BBC_RELATED_TO}
-            value={relatedTo}
-            onChange={setRelatedTo}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className={labelClass}>Category</span>
-          <ChoicePills
-            name="Category"
-            options={BBC_CATEGORIES}
-            value={category}
-            onChange={setCategory}
-          />
-        </div>
-
-        {/* 5. Details and action taken. */}
-        <label className="flex flex-col gap-1.5">
-          <span className={labelClass}>Observation details</span>
-          <textarea
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            rows={4}
-            maxLength={4000}
-            placeholder="What did you see?"
-            disabled={busy}
-            className={inputClass}
-          />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className={labelClass}>
-            Action taken{" "}
-            <span className="font-normal text-slate-400">
-              (only if you acted yourself)
-            </span>
-          </span>
-          <textarea
-            value={actionTaken}
-            onChange={(e) => {
-              setActionTaken(e.target.value);
-              if (!e.target.value.trim()) setStatus("Open");
-            }}
-            rows={2}
-            maxLength={2000}
-            disabled={busy}
-            className={inputClass}
-          />
-        </label>
-
-        {/* 6. Status: Closed only when the observer resolved it (action written). */}
-        <div className="flex flex-col gap-2">
-          <span className={labelClass}>Status</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {(["Open", "Closed"] as const).map((s) => {
-              const blocked = s === "Closed" && !actionTaken.trim();
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={status === s}
-                  disabled={busy || blocked}
-                  title={
-                    blocked
-                      ? "Write the action you took to close it yourself"
-                      : undefined
-                  }
-                  onClick={() => setStatus(s)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-inset disabled:cursor-not-allowed disabled:opacity-50 ${
-                    status === s
-                      ? "bg-blue-100 text-blue-800 ring-blue-200"
-                      : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-                  }`}
-                >
-                  {s}
-                </button>
-              );
-            })}
-            <span className="text-xs text-slate-500">
-              {status === "Closed"
-                ? "You resolved it yourself."
-                : "The plant HSE Manager will follow it up and close it."}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isPending ? "Submitting…" : "Submit BBC"}
-        </button>
       </div>
-    </form>
+    </div>
   );
 }

@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
-import { StatusPill } from "@/components/status-pill";
-import { daysSince, formatPosted, openForText } from "@/lib/hse/bbc";
+import { formatPosted } from "@/lib/hse/bbc";
+import {
+  BbcStatusTag,
+  CategoryTag,
+  RelatedToText,
+} from "../_components/hse-ui";
 
 // BBC Register: the BBCs of the plants where I am HSE Manager / Officer (HSE Settings);
 // HSE Settings managers see every plant without the observer. Route gated by hse.bbc.register.
@@ -127,9 +131,6 @@ export default async function BbcRegisterPage({
         </p>
       ) : all.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
-          <span className="text-3xl" aria-hidden="true">
-            📋
-          </span>
           <p className="text-sm text-slate-600">
             No BBCs yet for your plants. If you expected some, check in HSE
             Settings that you are set as HSE Manager or Officer of your plant.
@@ -153,15 +154,16 @@ export default async function BbcRegisterPage({
                     <span className="font-medium text-slate-900">
                       {r.bbc_number}
                     </span>
-                    <StatusCell
+                    <BbcStatusTag
                       status={r.status}
                       postedAt={r.posted_at}
-                      byObserver={r.closed_by_observer}
+                      closedByObserver={r.closed_by_observer}
                     />
                   </div>
-                  <p className="mt-1 text-slate-700">
-                    {r.category} · {r.related_to}
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                    <CategoryTag category={r.category} />
+                    <RelatedToText relatedTo={r.related_to} />
+                  </div>
                   <p className="text-xs text-slate-500">
                     {r.site_name} · {r.department_name} · {r.location}
                   </p>
@@ -203,8 +205,12 @@ export default async function BbcRegisterPage({
                     <td className="px-4 py-3 text-slate-600">
                       {formatPosted(r.posted_at)}
                     </td>
-                    <td className="px-4 py-3">{r.category}</td>
-                    <td className="px-4 py-3">{r.related_to}</td>
+                    <td className="px-4 py-3">
+                      <CategoryTag category={r.category} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <RelatedToText relatedTo={r.related_to} />
+                    </td>
                     <td className="px-4 py-3 text-slate-600">
                       {r.site_name} · {r.department_name}
                     </td>
@@ -222,10 +228,10 @@ export default async function BbcRegisterPage({
                       </td>
                     )}
                     <td className="px-4 py-3">
-                      <StatusCell
+                      <BbcStatusTag
                         status={r.status}
                         postedAt={r.posted_at}
-                        byObserver={r.closed_by_observer}
+                        closedByObserver={r.closed_by_observer}
                       />
                     </td>
                   </tr>
@@ -236,38 +242,5 @@ export default async function BbcRegisterPage({
         </>
       )}
     </div>
-  );
-}
-
-function StatusCell({
-  status,
-  postedAt,
-  byObserver,
-}: {
-  status: string;
-  postedAt: string;
-  byObserver: boolean;
-}) {
-  if (status === "Closed") {
-    return (
-      <span className="inline-flex items-center gap-1">
-        <StatusPill label="Closed" tone="positive" />
-        {byObserver && (
-          <span className="text-xs text-slate-400">by observer</span>
-        )}
-      </span>
-    );
-  }
-  // Open more than 7 days: red, so old ones stand out.
-  const old = daysSince(postedAt) > 7;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <StatusPill label="Open" tone="warning" />
-      <span
-        className={`text-xs ${old ? "font-medium text-red-600" : "text-slate-400"}`}
-      >
-        {openForText(postedAt)}
-      </span>
-    </span>
   );
 }
