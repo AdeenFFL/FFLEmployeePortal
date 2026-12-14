@@ -2764,6 +2764,13 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      // talha_hse_0003: roles listed first on HSE Roles & Permissions.
+      hse_roles: {
+        Row: { role_id: string; created_at: string; created_by: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -2838,6 +2845,85 @@ export type Database = {
       remove_contact: {
         Args: { p_contact_id: string };
         Returns: undefined;
+      };
+      // talha_hse_0002: register, detail, closing.
+      list_bbc: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          bbc_number: string;
+          posted_at: string;
+          site_id: string;
+          site_name: string;
+          department_name: string;
+          location: string;
+          related_to: string;
+          category: string;
+          status: HseBbcStatus;
+          closed_by_observer: boolean;
+          closed_at: string | null;
+          observer_name: string | null;
+          observer_code: string | null;
+          can_close: boolean;
+        }[];
+      };
+      get_bbc: {
+        Args: { p_id: string };
+        Returns: {
+          id: string;
+          bbc_number: string;
+          posted_at: string;
+          site_name: string;
+          department_name: string;
+          location: string;
+          related_to: string;
+          category: string;
+          details: string;
+          action_taken: string | null;
+          status: HseBbcStatus;
+          closed_by_observer: boolean;
+          closed_by_name: string | null;
+          closed_at: string | null;
+          closing_remarks: string | null;
+          attachment_path: string;
+          attachment_name: string | null;
+          attachment_type: string | null;
+          attachment_size: number | null;
+          sees_observer: boolean;
+          is_mine: boolean;
+          observer_name: string | null;
+          observer_code: string | null;
+          observer_designation: string | null;
+          observer_department: string | null;
+          observer_site: string | null;
+          can_close: boolean;
+        }[];
+      };
+      close_bbc: {
+        Args: { p_id: string; p_remarks: string };
+        Returns: undefined;
+      };
+      // talha_hse_0003: HSE Roles & Permissions.
+      set_role_hse_permission: {
+        Args: { p_role_id: string; p_permission_id: string; p_granted: boolean };
+        Returns: undefined;
+      };
+      create_hse_role: {
+        Args: { p_name: string; p_description: string | null };
+        Returns: string;
+      };
+      set_hse_role_tag: {
+        Args: { p_role_id: string; p_is_hse: boolean };
+        Returns: undefined;
+      };
+      // talha_hse_0004
+      role_grant_names: {
+        Args: { p_person_ids: string[] };
+        Returns: { person_id: string; full_name: string }[];
+      };
+      notify_role_access_changed: {
+        Args: { p_role_id: string; p_summary: string };
+        Returns: number;
       };
     };
   };

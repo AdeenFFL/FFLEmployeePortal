@@ -42,6 +42,20 @@ export function formatPosted(value: string) {
   return postedFormat.format(new Date(value));
 }
 
+// Whole days since the BBC was posted (for "Open 4 days" tags).
+export function daysSince(value: string) {
+  return Math.max(
+    0,
+    Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000),
+  );
+}
+
+export function openForText(postedAt: string) {
+  const days = daysSince(postedAt);
+  if (days === 0) return "Open today";
+  return `Open ${days} day${days === 1 ? "" : "s"}`;
+}
+
 export function formatFileSize(bytes: number) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;

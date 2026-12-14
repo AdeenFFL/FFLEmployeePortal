@@ -71,3 +71,29 @@ export async function submitBbc(
   revalidatePath("/hse/bbc");
   return { error: null, id: data ?? undefined };
 }
+
+// Close an Open BBC: the database allows it only for the HSE Manager of the BBC's plant.
+export async function closeBbc(
+  id: string,
+  remarks: string,
+): Promise<{ error: string | null }> {
+  let supabase;
+  try {
+    ({ supabase } = await requirePermission("hse.bbc.close"));
+  } catch {
+    return { error: "You are not allowed to close a BBC." };
+  }
+  if (remarks.trim().length < 5) {
+    return { error: "Please write the closing remarks (what was done)." };
+  }
+
+  const { error } = await supabase
+    .schema("hse")
+    .rpc("close_bbc", { p_id: id, p_remarks: remarks.trim() });
+  if (error) return { error: error.message };
+
+  // Emails to the plant HSE team, the department Head / DM and the observer.
+  queueItEmails();
+  revalidatePath("/hse/bbc", "layout");
+  return { error: null };
+}

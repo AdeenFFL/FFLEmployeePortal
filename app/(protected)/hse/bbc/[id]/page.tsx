@@ -1,0 +1,240 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { requirePermission } from "@/lib/auth/require-permission";
+import { StatusPill } from "@/components/status-pill";
+import { UserIcon } from "@/components/icons";
+import {
+  BBC_MEDIA_BUCKET,
+  daysSince,
+  formatFileSize,
+  formatPosted,
+  openForText,
+} from "@/lib/hse/bbc";
+import { CloseBbcForm } from "./close-form";
+
+const card = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
+
+// One BBC. hse.get_bbc decides who may open it and leaves the observer out for everyone but the
+// observer and the plant HSE Manager / Officer (talha_hse_0002).
+export default async function BbcDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requirePermission("hse.bbc.post");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  const supabase = await createClient();
+  const [bbcResult, registerResult] = await Promise.all([
+    supabase.schema("hse").rpc("get_bbc", { p_id: id }),
+    supabase.rpc("has_permission", { p_permission_key: "hse.bbc.register" }),
+  ]);
+  if (bbcResult.error) {
+    return (
+      <p className="my-6 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        {bbcResult.error.message}
+      </p>
+    );
+  }
+  const b = bbcResult.data?.[0];
+  if (!b) notFound();
+
+  const { data: signed } = await supabase.storage
+    .from(BBC_MEDIA_BUCKET)
+    .createSignedUrl(b.attachment_path, 600);
+  const mediaUrl = signed?.signedUrl ?? null;
+  const isVideo = (b.attachment_type ?? "").startsWith("video/");
+
+  const backHref =
+    !b.is_mine && registerResult.data ? "/hse/register" : "/hse/bbc";
+
+  const observer: [string, string | null][] = [
+    ["Name", b.observer_name],
+    ["Employee ID", b.observer_code],
+    ["Designation", b.observer_designation],
+    ["Department", b.observer_department],
+    ["Plant", b.observer_site],
+  ];
+
+  return (
+    <div className="mx-auto max-w-3xl py-6">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Link
+          href={backHref}
+          title="Back"
+          aria-label="Back"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
+        >
+          ←
+        </Link>
+        <h1 className="text-base font-semibold text-slate-900">
+          {b.bbc_number}
+        </h1>
+        {b.status === "Open" ? (
+          <>
+            <StatusPill label="Open" tone="warning" />
+            <span
+              className={`text-xs ${daysSince(b.posted_at) > 7 ? "font-medium text-red-600" : "text-slate-500"}`}
+            >
+              {openForText(b.posted_at)}
+            </span>
+          </>
+        ) : (
+          <StatusPill label="Closed" tone="positive" />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-4">
+        {/* The photo or video. */}
+        <section className={card}>
+          {mediaUrl ? (
+            isVideo ? (
+              <video
+                src={mediaUrl}
+                controls
+                className="max-h-[28rem] w-full rounded-lg bg-black"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
+              <img
+                src={mediaUrl}
+                alt={b.attachment_name ?? "BBC photo"}
+                className="mx-auto max-h-[28rem] rounded-lg object-contain"
+              />
+            )
+          ) : (
+            <p className="text-sm text-slate-500">
+              The photo or video could not be loaded.
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span className="truncate">
+              {b.attachment_name ?? "Attachment"}
+              {b.attachment_size
+                ? ` · ${formatFileSize(b.attachment_size)}`
+                : ""}
+            </span>
+            {mediaUrl && (
+              <a
+                href={mediaUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-blue-700 hover:underline"
+              >
+                Open full size
+              </a>
+            )}
+          </div>
+        </section>
+
+        {/* The observation. */}
+        <section className={card}>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Observation
+            </h2>
+            {b.sees_observer ? (
+              <div className="group relative">
+                <button
+                  type="button"
+                  title="Observer"
+                  aria-label="Observer details"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-blue-50 hover:text-blue-700 focus:bg-blue-50 focus:text-blue-700 focus:outline-none"
+                >
+                  <UserIcon className="h-3.5 w-3.5" />
+                  {b.is_mine ? "You" : b.observer_name}
+                </button>
+                <div className="invisible absolute right-0 top-full z-30 pt-1 opacity-0 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                  <dl className="grid w-72 grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg">
+                    {observer.map(([label, value]) => (
+                      <div key={label} className="contents">
+                        <dt className="text-slate-500">{label}</dt>
+                        <dd className="min-w-0 break-words font-medium text-slate-800">
+                          {value ?? "—"}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">Observer hidden</span>
+            )}
+          </div>
+
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            <Field label="Posted">{formatPosted(b.posted_at)}</Field>
+            <Field label="Plant · Department">
+              {b.site_name} · {b.department_name}
+            </Field>
+            <Field label="Location / area">{b.location}</Field>
+            <Field label="Related to · Category">
+              {b.related_to} · {b.category}
+            </Field>
+          </dl>
+
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="text-xs font-medium text-slate-500">Details</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">
+              {b.details}
+            </p>
+          </div>
+          <div className="mt-4">
+            <p className="text-xs font-medium text-slate-500">Action taken</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">
+              {b.action_taken || (
+                <span className="text-slate-400">None written</span>
+              )}
+            </p>
+          </div>
+        </section>
+
+        {/* Closing. */}
+        {b.status === "Closed" ? (
+          <section className={`${card} border-emerald-200 bg-emerald-50/40`}>
+            <h2 className="text-sm font-semibold text-slate-900">Closed</h2>
+            <p className="mt-1 text-sm text-slate-700">
+              {b.closed_by_observer
+                ? `Closed by the observer${b.closed_by_name ? ` (${b.closed_by_name})` : ""} when posting`
+                : `Closed by ${b.closed_by_name ?? "the HSE Manager"}`}
+              {b.closed_at && ` · ${formatPosted(b.closed_at)}`}
+            </p>
+            {b.closing_remarks && (
+              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">
+                {b.closing_remarks}
+              </p>
+            )}
+          </section>
+        ) : b.can_close ? (
+          <section className={card}>
+            <h2 className="mb-2 text-sm font-semibold text-slate-900">
+              Close this BBC
+            </h2>
+            <CloseBbcForm id={b.id} />
+          </section>
+        ) : (
+          <p className="text-center text-xs text-slate-500">
+            Open. The plant HSE Manager will close it once action is taken.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
+      <dd className="mt-0.5 text-slate-800">{children}</dd>
+    </div>
+  );
+}

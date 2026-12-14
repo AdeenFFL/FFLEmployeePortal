@@ -57,28 +57,30 @@ export default async function BbcHomePage() {
           {/* Phone: cards. */}
           <ul className="flex flex-col gap-2 md:hidden">
             {rows.map((r) => (
-              <li
-                key={r.id}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-900">
-                    {r.bbc_number}
-                  </span>
-                  <StatusPill
-                    label={r.status}
-                    tone={r.status === "Open" ? "warning" : "positive"}
-                  />
-                </div>
-                <p className="mt-1 text-slate-700">
-                  {r.category} · {r.related_to}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {r.site_name} · {r.department_name} · {r.location}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  {formatPosted(r.posted_at)}
-                </p>
+              <li key={r.id}>
+                <Link
+                  href={`/hse/bbc/${r.id}`}
+                  className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm hover:bg-slate-50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-900">
+                      {r.bbc_number}
+                    </span>
+                    <StatusPill
+                      label={r.status}
+                      tone={r.status === "Open" ? "warning" : "positive"}
+                    />
+                  </div>
+                  <p className="mt-1 text-slate-700">
+                    {r.category} · {r.related_to}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {r.site_name} · {r.department_name} · {r.location}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {formatPosted(r.posted_at)}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>
@@ -99,9 +101,14 @@ export default async function BbcHomePage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-4 py-3 font-medium text-slate-900">
-                      {r.bbc_number}
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium">
+                      <Link
+                        href={`/hse/bbc/${r.id}`}
+                        className="text-blue-700 hover:underline"
+                      >
+                        {r.bbc_number}
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-slate-600">
                       {formatPosted(r.posted_at)}

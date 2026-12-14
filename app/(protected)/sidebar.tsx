@@ -278,14 +278,20 @@ export function Sidebar({
       ],
     },
     // HSE Management (Talha, talha_hse_0001): BBC observations for every employee; HSE
-    // Settings (plant HSE Managers / Officers, department Heads / DMs) for the HSE admin.
+    // Settings (plant HSE Managers / Officers, department Heads / DMs) for the HSE Manager.
     {
       type: "group",
       label: "HSE Management",
       icon: ShieldIcon,
       children: [
         { href: "/hse/bbc", label: "BBC", permission: "hse.bbc.post" },
+        { href: "/hse/register", label: "BBC Register", permission: "hse.bbc.register" },
         { href: "/hse/settings", label: "HSE Settings", permission: "hse.settings.manage" },
+        {
+          href: "/hse/admin/roles",
+          label: "HSE Roles & Permissions",
+          permission: "hse.manage_role_permissions",
+        },
       ],
     },
     {

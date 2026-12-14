@@ -136,7 +136,7 @@ export function RolePermissionsEditor({
               {meta && (
                 <p className="whitespace-nowrap text-xs text-slate-400">
                   Last updated by {meta.grantedByName ?? "System default"} on{" "}
-                  {meta.grantedAt ? new Date(meta.grantedAt).toLocaleDateString() : "—"}
+                  {meta.grantedAt ? new Date(meta.grantedAt).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" }) : "—"}
                 </p>
               )}
             </div>

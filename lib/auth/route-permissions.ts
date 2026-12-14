@@ -121,6 +121,8 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   "/it": "module:it",
   // HSE Management (talha_hse_0001). Settings before the /hse catch-all.
   "/hse/settings": "hse.settings.manage",
+  "/hse/register": "hse.bbc.register",
+  "/hse/admin/roles": "hse.manage_role_permissions",
   "/hse": "hse.bbc.post",
   "/admin/users": "route:/admin/users",
   "/admin/roles": "route:/admin/roles",
