@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { BBC_CATEGORY_STYLES, daysSince, openForText } from "@/lib/hse/bbc";
+import { BBC_CATEGORY_STYLES, daysSince, openDaysText } from "@/lib/hse/bbc";
 
 // Shared pieces for the HSE pages, so categories, statuses and counts look the same everywhere.
 
@@ -20,15 +19,20 @@ export function RelatedToText({ relatedTo }: { relatedTo: string }) {
   return <span className="whitespace-nowrap text-slate-700">{relatedTo}</span>;
 }
 
-// Open (with how long; red after 7 days) or Closed.
+// Open (with how long; red after 7 days) or Closed. days: worked out on the server, for lists
+// drawn in the browser (so the server and the phone show the same number).
 export function BbcStatusTag({
   status,
   postedAt,
+  days,
   closedByObserver = false,
+  closedByText = "by observer",
 }: {
   status: string;
   postedAt: string;
+  days?: number;
   closedByObserver?: boolean;
+  closedByText?: string;
 }) {
   if (status === "Closed") {
     return (
@@ -37,12 +41,13 @@ export function BbcStatusTag({
           Closed
         </span>
         {closedByObserver && (
-          <span className="text-xs text-slate-400">by observer</span>
+          <span className="text-xs text-slate-400">{closedByText}</span>
         )}
       </span>
     );
   }
-  const old = daysSince(postedAt) > 7;
+  const d = days ?? daysSince(postedAt);
+  const old = d > 7;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
@@ -51,56 +56,9 @@ export function BbcStatusTag({
       <span
         className={`text-xs ${old ? "font-medium text-red-600" : "text-slate-400"}`}
       >
-        {openForText(postedAt)}
+        {openDaysText(d)}
       </span>
     </span>
-  );
-}
-
-const COUNT_TONES = {
-  slate: "text-slate-900",
-  amber: "text-amber-700",
-  emerald: "text-emerald-700",
-  red: "text-red-600",
-} as const;
-
-// A small number card; with href it is a link (e.g. to a tab), active = selected.
-export function CountCard({
-  label,
-  value,
-  tone = "slate",
-  href,
-  active = false,
-}: {
-  label: string;
-  value: number;
-  tone?: keyof typeof COUNT_TONES;
-  href?: string;
-  active?: boolean;
-}) {
-  const body = (
-    <>
-      <span className={`text-xl font-semibold ${COUNT_TONES[tone]}`}>
-        {value}
-      </span>
-      <span className="text-xs text-slate-500">{label}</span>
-    </>
-  );
-  const cls = `flex flex-col rounded-xl border px-4 py-3 shadow-sm ${
-    active
-      ? "border-blue-300 bg-blue-50"
-      : "border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100"
-  }`;
-  return href ? (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cls}
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
   );
 }
 

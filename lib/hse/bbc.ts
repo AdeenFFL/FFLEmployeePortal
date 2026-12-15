@@ -57,8 +57,7 @@ export function daysSince(value: string) {
   );
 }
 
-export function openForText(postedAt: string) {
-  const days = daysSince(postedAt);
+export function openDaysText(days: number) {
   if (days === 0) return "Open today";
   return `Open ${days} day${days === 1 ? "" : "s"}`;
 }

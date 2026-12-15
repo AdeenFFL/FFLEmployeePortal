@@ -78,19 +78,19 @@ export function SettingsBoard({
             </span>
           )}
         </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 md:ml-auto md:w-auto">
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a department…"
-            className="w-52 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="min-h-11 min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-base focus:border-blue-500 md:min-h-0 md:w-52 md:flex-none md:px-3 md:text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
           <button
             type="button"
             aria-pressed={onlyMissing}
             onClick={() => setOnlyMissing((v) => !v)}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+            className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-sm font-medium md:min-h-0 ${
               onlyMissing
                 ? "bg-blue-100 text-blue-800"
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -201,8 +201,9 @@ export function SettingsBoard({
                 </div>
 
                 <div className="rounded-lg border border-slate-200">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
+                  {/* Phones: each department stacks (name, then Head and DM, each labelled). */}
+                  <table className="block w-full text-left text-sm md:table">
+                    <thead className="hidden border-b border-slate-200 bg-slate-50 text-xs md:table-header-group font-medium uppercase tracking-wide text-slate-500">
                       <tr>
                         <th className="px-3 py-2">Department</th>
                         <th className="px-3 py-2">
@@ -213,14 +214,23 @@ export function SettingsBoard({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="block divide-y divide-slate-100 md:table-row-group">
                       {shownDepartments.map((d) => (
-                        <tr key={d.id} className="align-top">
-                          <td className="px-3 py-2 font-medium text-slate-800">
+                        <tr
+                          key={d.id}
+                          className="block px-3 py-2.5 align-top md:table-row md:p-0"
+                        >
+                          <td className="block pb-1 font-medium text-slate-800 md:table-cell md:px-3 md:py-2">
                             {d.name}
                           </td>
                           {(["dept_head", "dept_dm"] as const).map((role) => (
-                            <td key={role} className="px-3 py-2">
+                            <td
+                              key={role}
+                              className="flex items-start gap-2 py-1 md:table-cell md:px-3 md:py-2"
+                            >
+                              <span className="w-24 shrink-0 pt-1.5 text-xs text-slate-500 md:hidden">
+                                {HSE_CONTACT_ROLES[role]}
+                              </span>
                               <ContactCell
                                 role={role}
                                 roleLabel={HSE_CONTACT_ROLES[role]}

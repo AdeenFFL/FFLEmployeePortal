@@ -94,7 +94,7 @@ export function ContactCell({
   }
 
   return (
-    <div ref={boxRef} className="relative flex flex-col gap-1">
+    <div ref={boxRef} className="relative flex min-w-0 flex-1 flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1.5">
         {contacts.map((c) => (
           <span
@@ -116,7 +116,7 @@ export function ContactCell({
               disabled={isPending}
               onClick={() => run(() => removeHseContact(c.id))}
               aria-label={`Remove ${c.full_name} as ${roleLabel}`}
-              className="text-slate-400 hover:text-red-600 disabled:opacity-50"
+              className="-my-1 -mr-1 px-1.5 py-1 text-slate-400 hover:text-red-600 disabled:opacity-50"
             >
               ✕
             </button>
@@ -130,14 +130,14 @@ export function ContactCell({
             setQuery("");
             setResults([]);
           }}
-          className="rounded-full border border-dashed border-slate-300 px-2.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className="rounded-full border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 md:px-2.5 md:py-0.5"
         >
           + Add
         </button>
       </div>
 
       {adding && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+        <div className="absolute right-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-2.5rem)] rounded-xl md:left-0 md:right-auto border border-slate-200 bg-white p-2 shadow-lg">
           <input
             autoFocus
             type="search"
@@ -147,7 +147,7 @@ export function ContactCell({
               if (e.key === "Escape") setAdding(false);
             }}
             placeholder={`${roleLabel}: name or code`}
-            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-base md:text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
           {active && (
             <ul className="mt-1 max-h-56 overflow-y-auto text-sm">

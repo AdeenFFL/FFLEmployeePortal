@@ -1,16 +1,11 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
-import { formatPosted } from "@/lib/hse/bbc";
-import {
-  BbcStatusTag,
-  CategoryTag,
-  CountCard,
-  RelatedToText,
-} from "../_components/hse-ui";
+import { daysSince } from "@/lib/hse/bbc";
+import { BbcList, type BbcListRow } from "../_components/bbc-list";
 
 // BBC home: New BBC, and the BBCs I posted (RLS on hse.bbc_observations returns only my own).
-// The count cards double as tabs: All / Open / Closed.
+// The count cards double as tabs: All / Open / Closed (switched in the browser, bbc-list.tsx).
 export default async function BbcHomePage({
   searchParams,
 }: {
@@ -30,12 +25,10 @@ export default async function BbcHomePage({
     .order("posted_at", { ascending: false })
     .limit(200);
   const all = data ?? [];
-  const openCount = all.filter((r) => r.status === "Open").length;
-  const rows = all.filter(
-    (r) =>
-      tab === "all" ||
-      (tab === "open" ? r.status === "Open" : r.status === "Closed"),
-  );
+  const rows: BbcListRow[] = all.map((r) => ({
+    ...r,
+    days: daysSince(r.posted_at),
+  }));
 
   return (
     <div className="py-6">
@@ -64,130 +57,20 @@ export default async function BbcHomePage({
           </Link>
         </div>
       ) : (
-        <>
-          <div className="mb-4 grid grid-cols-3 gap-2 sm:max-w-md">
-            <CountCard
-              label="Posted"
-              value={all.length}
-              href="/hse/bbc"
-              active={tab === "all"}
-            />
-            <CountCard
-              label="Open"
-              value={openCount}
-              tone="amber"
-              href="/hse/bbc?tab=open"
-              active={tab === "open"}
-            />
-            <CountCard
-              label="Closed"
-              value={all.length - openCount}
-              tone="emerald"
-              href="/hse/bbc?tab=closed"
-              active={tab === "closed"}
-            />
-          </div>
-
-          {rows.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm">
-              {tab === "open" ? "No open BBCs." : "No closed BBCs yet."}
-            </div>
-          ) : (
-            <>
-              {/* Phone: cards. */}
-              <ul className="flex flex-col gap-2 md:hidden">
-                {rows.map((r) => (
-                  <li key={r.id}>
-                    <Link
-                      href={`/hse/bbc/${r.id}`}
-                      className="block rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm shadow-sm hover:bg-slate-50 active:bg-slate-100"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-slate-900">
-                          {r.bbc_number}
-                        </span>
-                        <BbcStatusTag
-                          status={r.status}
-                          postedAt={r.posted_at}
-                        />
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                        <CategoryTag category={r.category} />
-                        <RelatedToText relatedTo={r.related_to} />
-                      </div>
-                      <p className="mt-1.5 text-xs text-slate-500">
-                        {r.site_name} · {r.department_name} · {r.location}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {formatPosted(r.posted_at)}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Wider screens: a table. */}
-              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm md:block">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">BBC no.</th>
-                      <th className="px-4 py-3">Posted</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">Related to</th>
-                      <th className="px-4 py-3">Plant · Department</th>
-                      <th className="px-4 py-3">Location</th>
-                      <th className="px-4 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {rows.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-3 font-medium">
-                          <Link
-                            href={`/hse/bbc/${r.id}`}
-                            className="text-blue-700 hover:underline"
-                          >
-                            {r.bbc_number}
-                          </Link>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                          {formatPosted(r.posted_at)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <CategoryTag category={r.category} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <RelatedToText relatedTo={r.related_to} />
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {r.site_name} · {r.department_name}
-                        </td>
-                        <td
-                          className="max-w-48 truncate px-4 py-3 text-slate-600"
-                          title={r.location}
-                        >
-                          {r.location}
-                        </td>
-                        <td className="px-4 py-3">
-                          <BbcStatusTag
-                            status={r.status}
-                            postedAt={r.posted_at}
-                          />
-                          {r.closed_by_observer && (
-                            <span className="ml-1 text-xs text-slate-400">
-                              by you
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </>
+        <BbcList
+          rows={rows}
+          tabs={["all", "open", "closed"]}
+          initialTab={tab}
+          defaultTab="all"
+          variant="counts"
+          allLabel="Posted"
+          closedByText="by you"
+          emptyText={{
+            all: "No BBCs yet.",
+            open: "No open BBCs.",
+            closed: "No closed BBCs yet.",
+          }}
+        />
       )}
     </div>
   );

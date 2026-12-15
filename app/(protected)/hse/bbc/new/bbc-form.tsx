@@ -799,7 +799,7 @@ export function BbcForm({
                 }}
                 disabled={busy}
                 bad={Boolean(errors.relatedTo)}
-                columns="grid-cols-2 sm:grid-cols-3"
+                columns="grid-cols-1 sm:grid-cols-3"
               />
               <FieldError message={errors.relatedTo} />
             </div>

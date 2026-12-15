@@ -5,7 +5,7 @@ import { listOpenAssignments } from "@/lib/it/assets";
 import { PageHeader } from "@/components/page-header";
 import { ClearancePopup } from "../hr/clearance/clearance-popup";
 import { MyClearanceCard } from "../hr/clearance/my-clearance-card";
-import { UserIcon, TicketIcon, BuildingIcon, KeyIcon, LaptopIcon, LogoutIcon } from "@/components/icons";
+import { UserIcon, TicketIcon, BuildingIcon, KeyIcon, LaptopIcon, LogoutIcon, ShieldIcon } from "@/components/icons";
 
 type IconComponent = (props: { className?: string }) => React.ReactElement;
 
@@ -57,6 +57,14 @@ export default async function EmployeeHomePage() {
       label: "My Requests",
       description: "Track tickets and requests you've submitted.",
       icon: TicketIcon,
+    },
+    {
+      // HSE (Talha): straight to the New BBC form.
+      href: "/hse/bbc/new",
+      label: "Post a BBC",
+      description: "Report something unsafe you saw.",
+      icon: ShieldIcon,
+      permission: "hse.bbc.post",
     },
     {
       href: "/it/my-assets",

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createHseRole, setHseRoleTag } from "./actions";
 
 const inputClass =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-base md:text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
 
 // "New HSE role": creates it, then opens it so its permissions can be switched on.
 export function NewHseRoleForm() {
@@ -60,7 +60,7 @@ export function NewHseRoleForm() {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
+          className="min-h-11 w-full rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 active:bg-blue-800 disabled:opacity-60 md:min-h-0 md:w-auto"
         >
           {pending ? "Creating…" : "Create HSE role"}
         </button>
@@ -99,7 +99,7 @@ export function HseRoleTagButton({
         type="button"
         onClick={toggle}
         disabled={pending}
-        className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+        className="min-h-9 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60 md:min-h-0"
       >
         {isHse ? "Remove from HSE roles" : "Mark as HSE role"}
       </button>

@@ -117,14 +117,14 @@ export default async function HseRolesPage({
   function roleLink(role: { id: string; name: string }) {
     const active = selected?.id === role.id;
     return (
-      <li key={role.id}>
+      <li key={role.id} className="shrink-0">
         <Link
           href={`/hse/admin/roles?role=${role.id}`}
           aria-current={active ? "page" : undefined}
-          className={`block rounded-full px-3 py-1.5 text-sm ${
+          className={`block whitespace-nowrap rounded-full px-3 py-2 text-sm md:whitespace-normal md:py-1.5 ${
             active
               ? "bg-blue-100 font-medium text-blue-800"
-              : "text-slate-700 hover:bg-slate-50"
+              : "bg-slate-50 text-slate-700 hover:bg-slate-50 active:bg-slate-100 md:bg-transparent"
           }`}
         >
           {role.name}
@@ -145,25 +145,28 @@ export default async function HseRolesPage({
         </p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-          <aside className="flex flex-col gap-6">
-            <section className={`${card} p-3`}>
+          {/* Phones: roles on top (sideways-scrolling pills), then the editor, then New HSE role. */}
+          <aside className="contents lg:flex lg:flex-col lg:gap-6">
+            <section className={`${card} order-1 min-w-0 p-3`}>
               <h2 className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 HSE roles
               </h2>
               {hseRoles.length === 0 ? (
                 <p className="px-3 pb-2 text-sm text-slate-400">None yet.</p>
               ) : (
-                <ul className="space-y-0.5">{hseRoles.map(roleLink)}</ul>
+                <ul className="flex gap-1.5 overflow-x-auto pb-1 md:block md:space-y-0.5 md:pb-0">
+                  {hseRoles.map(roleLink)}
+                </ul>
               )}
               <h2 className="px-3 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Other roles
               </h2>
-              <ul className="max-h-96 space-y-0.5 overflow-y-auto">
+              <ul className="flex gap-1.5 overflow-x-auto pb-1 md:block md:max-h-96 md:space-y-0.5 md:overflow-y-auto md:pb-0">
                 {otherRoles.map(roleLink)}
               </ul>
             </section>
 
-            <section className={`${card} p-4`}>
+            <section className={`${card} order-3 p-4`}>
               <h2 className="mb-3 text-sm font-semibold text-slate-900">
                 New HSE role
               </h2>
@@ -171,7 +174,7 @@ export default async function HseRolesPage({
             </section>
           </aside>
 
-          <div>
+          <div className="order-2 min-w-0 lg:order-none">
             {selected ? (
               <>
                 <div className="mb-4 flex flex-wrap items-center gap-3">
