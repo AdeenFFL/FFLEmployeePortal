@@ -151,9 +151,7 @@ export default async function HseRolesPage({
                 HSE roles
               </h2>
               {hseRoles.length === 0 ? (
-                <p className="px-3 pb-2 text-sm text-slate-400">
-                  None yet. Create one below.
-                </p>
+                <p className="px-3 pb-2 text-sm text-slate-400">None yet.</p>
               ) : (
                 <ul className="space-y-0.5">{hseRoles.map(roleLink)}</ul>
               )}
@@ -206,11 +204,6 @@ export default async function HseRolesPage({
                   grantMetaBySection={grantMetaBySection}
                   saveAction={saveHseRolePermissions}
                 />
-                <p className="mt-4 text-xs text-slate-400">
-                  Which plant an HSE Manager or Officer covers is set on HSE
-                  Settings, not here. Giving a role to a person is done on
-                  Administration → User Management.
-                </p>
               </>
             ) : (
               <p className="text-sm text-slate-400">No roles exist yet.</p>

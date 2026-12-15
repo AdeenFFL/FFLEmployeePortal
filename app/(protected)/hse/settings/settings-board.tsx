@@ -177,7 +177,7 @@ export function SettingsBoard({
               <div className="flex flex-col gap-4 border-t border-slate-100 px-4 py-4">
                 {managers.length === 0 && (
                   <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    No HSE Manager: nobody can close this plant&apos;s BBCs.
+                    No HSE Manager
                   </p>
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -254,7 +254,7 @@ export function SettingsBoard({
         ) && (
           <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm">
             {onlyMissing && !needle
-              ? "Every department has a Head and a DM."
+              ? "Nothing missing."
               : "No department matches."}
           </div>
         )}

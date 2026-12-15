@@ -10,8 +10,9 @@ import {
   RelatedToText,
 } from "../../_components/hse-ui";
 import { CloseBbcForm } from "./close-form";
+import { PhotoViewer } from "./photo-viewer";
 
-const card = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
+const card = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-5";
 
 // One BBC. hse.get_bbc decides who may open it and leaves the observer out for everyone but the
 // observer and the plant HSE Manager / Officer (talha_hse_0002).
@@ -63,7 +64,7 @@ export default async function BbcDetailPage({
           href={backHref}
           title="Back"
           aria-label="Back"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 md:h-8 md:w-8"
         >
           ←
         </Link>
@@ -85,11 +86,9 @@ export default async function BbcDetailPage({
                 className="max-h-[28rem] w-full rounded-lg bg-black"
               />
             ) : (
-              // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
-              <img
+              <PhotoViewer
                 src={mediaUrl}
                 alt={b.attachment_name ?? "BBC photo"}
-                className="mx-auto max-h-[28rem] rounded-lg object-contain"
               />
             )
           ) : (
@@ -124,7 +123,8 @@ export default async function BbcDetailPage({
               Observation
             </h2>
             {b.sees_observer ? (
-              <div className="group relative">
+              // Wider screens: hover card. Phones use the tap-to-open section below.
+              <div className="group relative hidden md:block">
                 <button
                   type="button"
                   title="Observer"
@@ -151,6 +151,31 @@ export default async function BbcDetailPage({
               <span className="text-xs text-slate-400">Observer hidden</span>
             )}
           </div>
+
+          {b.sees_observer && (
+            <details className="group mb-4 rounded-lg border border-slate-200 md:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm text-slate-700 active:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                <UserIcon className="h-4 w-4 text-slate-500" />
+                <span className="flex-1 truncate">
+                  Observer: {b.is_mine ? "You" : b.observer_name}
+                </span>
+                <span className="text-slate-400 group-open:hidden">▸</span>
+                <span className="hidden text-slate-400 group-open:inline">
+                  ▾
+                </span>
+              </summary>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-slate-100 px-3 py-2.5 text-xs">
+                {observer.map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="min-w-0 break-words font-medium text-slate-800">
+                      {value ?? "—"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
 
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             <Field label="Posted">{formatPosted(b.posted_at)}</Field>
@@ -205,11 +230,7 @@ export default async function BbcDetailPage({
             </h2>
             <CloseBbcForm id={b.id} />
           </section>
-        ) : (
-          <p className="text-center text-xs text-slate-500">
-            Open. The plant HSE Manager will close it once action is taken.
-          </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

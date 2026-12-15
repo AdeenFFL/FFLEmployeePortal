@@ -43,7 +43,7 @@ export default async function BbcHomePage({
         <h1 className="text-base font-semibold text-slate-900">My BBCs</h1>
         <Link
           href="/hse/bbc/new"
-          className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+          className="hidden items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 md:inline-flex"
         >
           <span aria-hidden="true">＋</span> New BBC
         </Link>
@@ -55,12 +55,10 @@ export default async function BbcHomePage({
         </p>
       ) : all.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
-          <p className="text-sm text-slate-600">
-            Seen something unsafe? Post your first BBC.
-          </p>
+          <p className="text-sm text-slate-600">No BBCs yet.</p>
           <Link
             href="/hse/bbc/new"
-            className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+            className="flex min-h-11 items-center rounded-full bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 active:bg-blue-800"
           >
             ＋ New BBC
           </Link>
@@ -102,7 +100,7 @@ export default async function BbcHomePage({
                   <li key={r.id}>
                     <Link
                       href={`/hse/bbc/${r.id}`}
-                      className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm hover:bg-slate-50"
+                      className="block rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm shadow-sm hover:bg-slate-50 active:bg-slate-100"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-slate-900">

@@ -45,7 +45,7 @@ export default async function HseSettingsPage() {
         </p>
       ) : plants.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm">
-          No active plants. Add sites in Administration first.
+          No active plants.
         </div>
       ) : (
         <SettingsBoard

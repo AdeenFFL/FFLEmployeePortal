@@ -89,7 +89,7 @@ export function CountCard({
   const cls = `flex flex-col rounded-xl border px-4 py-3 shadow-sm ${
     active
       ? "border-blue-300 bg-blue-50"
-      : "border-slate-200 bg-white hover:bg-slate-50"
+      : "border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100"
   }`;
   return href ? (
     <Link

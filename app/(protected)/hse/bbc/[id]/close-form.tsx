@@ -48,7 +48,7 @@ export function CloseBbcForm({ id }: { id: string }) {
           rows={3}
           maxLength={2000}
           placeholder="What was done to fix it?"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-blue-500 md:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
         />
       </label>
 
@@ -59,7 +59,7 @@ export function CloseBbcForm({ id }: { id: string }) {
       )}
 
       {confirming ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2">
+        <div className="flex flex-col gap-2 rounded-lg bg-amber-50 px-3 py-3 md:flex-row md:flex-wrap md:items-center md:py-2">
           <span className="text-sm text-amber-800">
             Close this BBC? Everyone who got the first email will be told.
           </span>
@@ -67,7 +67,7 @@ export function CloseBbcForm({ id }: { id: string }) {
             type="button"
             onClick={close}
             disabled={pending}
-            className="rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+            className="min-h-11 rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 md:min-h-0"
           >
             {pending ? "Closing…" : "Yes, close it"}
           </button>
@@ -75,7 +75,7 @@ export function CloseBbcForm({ id }: { id: string }) {
             type="button"
             onClick={() => setConfirming(false)}
             disabled={pending}
-            className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="min-h-11 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm text-slate-700 hover:bg-slate-50 active:bg-slate-100 md:min-h-0"
           >
             Cancel
           </button>
@@ -85,7 +85,7 @@ export function CloseBbcForm({ id }: { id: string }) {
           <button
             type="button"
             onClick={askConfirm}
-            className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+            className="min-h-11 w-full rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 active:bg-blue-800 md:min-h-0 md:w-auto"
           >
             Close BBC
           </button>

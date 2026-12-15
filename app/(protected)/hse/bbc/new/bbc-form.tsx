@@ -5,7 +5,6 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
   BBC_CATEGORIES,
-  BBC_CATEGORY_STYLES,
   BBC_MAX_FILE_BYTES,
   BBC_MEDIA_BUCKET,
   BBC_RELATED_TO,
@@ -490,9 +489,6 @@ export function BbcForm({
         <p className="text-base font-semibold text-emerald-800">
           BBC submitted. Thank you!
         </p>
-        <p className="text-sm text-emerald-700">
-          The plant HSE team has been notified.
-        </p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           <button
             type="button"
@@ -550,9 +546,6 @@ export function BbcForm({
               .join(" · ") || "—"}
           </p>
         </div>
-        <p className="ml-auto text-xs text-slate-500">
-          Date and time are added when you submit
-        </p>
       </section>
 
       {/* Progress: tap a finished step to go back to it. */}
@@ -716,9 +709,6 @@ export function BbcForm({
                   Choose from gallery
                 </button>
               </div>
-              <span className="text-xs text-slate-500">
-                Or drop a file here · up to 100 MB
-              </span>
             </div>
             <FieldError message={errors.file} />
           </div>
@@ -824,7 +814,6 @@ export function BbcForm({
                   setCategory(v);
                   clearError("category");
                 }}
-                hint={(o) => BBC_CATEGORY_STYLES[o]?.hint}
                 disabled={busy}
                 bad={Boolean(errors.category)}
                 columns="grid-cols-1 sm:grid-cols-3"
@@ -860,7 +849,7 @@ export function BbcForm({
         {step === 3 && (
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
-              <Label hint="(only if you acted yourself)">Action taken</Label>
+              <Label>Action taken</Label>
               <textarea
                 value={actionTaken}
                 onChange={(e) => {
@@ -886,8 +875,8 @@ export function BbcForm({
               >
                 {(
                   [
-                    ["Open", "The plant HSE Manager will follow it up"],
-                    ["Closed", "I fixed it myself (write the action above)"],
+                    ["Open", ""],
+                    ["Closed", "Write the action first"],
                   ] as const
                 ).map(([s, hint]) => {
                   const blocked = s === "Closed" && !actionTaken.trim();
@@ -907,11 +896,11 @@ export function BbcForm({
                       }`}
                     >
                       <span className="block font-medium">{s}</span>
-                      <span
-                        className={`block text-xs ${selected ? "text-blue-700" : "text-slate-500"}`}
-                      >
-                        {hint}
-                      </span>
+                      {blocked && (
+                        <span className="block text-xs text-slate-500">
+                          {hint}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -1020,9 +1009,6 @@ export function BbcForm({
           >
             ← Back
           </button>
-          <span className="text-xs text-slate-400 sm:hidden">
-            Swipe to move
-          </span>
           {step < LAST ? (
             <button
               type="button"

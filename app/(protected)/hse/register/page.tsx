@@ -75,14 +75,14 @@ export default async function BbcRegisterPage({
         <h1 className="text-base font-semibold text-slate-900">BBC Register</h1>
         <form
           action="/hse/register"
-          className="flex flex-wrap items-center gap-2"
+          className="grid w-full grid-cols-[1fr_auto] gap-2 md:flex md:w-auto md:items-center"
         >
           {tab !== "open" && <input type="hidden" name="tab" value={tab} />}
           {plants.length > 1 && (
             <select
               name="plant"
               defaultValue={plant}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              className="min-h-11 min-w-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-base md:min-h-0 md:text-sm"
             >
               <option value="">All plants</option>
               {plants.map(([id, name]) => (
@@ -97,26 +97,30 @@ export default async function BbcRegisterPage({
             name="q"
             defaultValue={q}
             placeholder="BBC no., location, department…"
-            className="w-56 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm"
+            className={`min-h-11 w-full rounded-full border border-slate-300 bg-white px-4 py-1.5 text-base md:order-first md:min-h-0 md:w-56 md:px-3 md:text-sm ${
+              plants.length > 1 ? "col-span-2 -order-1" : ""
+            }`}
           />
           <button
             type="submit"
-            className="rounded-full bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700"
+            className="min-h-11 rounded-full bg-blue-600 px-5 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 active:bg-blue-800 md:min-h-0 md:px-4"
           >
             Search
           </button>
         </form>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      {/* Phone: one segmented bar; wider screens: pills. */}
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-full bg-slate-100 p-1 md:flex md:flex-wrap md:gap-2 md:bg-transparent md:p-0">
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={tabHref(t.key)}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+            aria-current={tab === t.key ? "page" : undefined}
+            className={`flex min-h-10 items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium md:min-h-0 ${
               tab === t.key
-                ? "bg-blue-100 text-blue-800"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-blue-100 text-blue-800 shadow-sm md:shadow-none"
+                : "text-slate-600 active:bg-slate-200 md:border md:border-slate-200 md:bg-white md:hover:bg-slate-50"
             }`}
           >
             {t.label}{" "}
@@ -131,10 +135,7 @@ export default async function BbcRegisterPage({
         </p>
       ) : all.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
-          <p className="text-sm text-slate-600">
-            No BBCs yet for your plants. If you expected some, check in HSE
-            Settings that you are set as HSE Manager or Officer of your plant.
-          </p>
+          <p className="text-sm text-slate-600">No BBCs yet.</p>
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm">
@@ -148,7 +149,7 @@ export default async function BbcRegisterPage({
               <li key={r.id}>
                 <Link
                   href={`/hse/bbc/${r.id}`}
-                  className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm hover:bg-slate-50"
+                  className="block rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm shadow-sm hover:bg-slate-50 active:bg-slate-100"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-slate-900">
