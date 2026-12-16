@@ -112,11 +112,12 @@ export default async function EmployeeHomePage() {
         description="Here's quick access to what you can do in the portal."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Phones: compact two-per-row tiles (no description). */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         {quickLinks.map((link) => {
           const LinkIcon = link.icon;
           const cardClass =
-            "group flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md";
+            "group flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:p-5";
           if (link.popup) {
             return (
               <ClearancePopup
@@ -129,7 +130,7 @@ export default async function EmployeeHomePage() {
                     </span>
                     <span className="block">
                       <span className="block text-base font-semibold text-slate-900">{link.label}</span>
-                      <span className="mt-1 block text-sm text-slate-500">{link.description}</span>
+                      <span className="mt-1 hidden text-sm text-slate-500 sm:block">{link.description}</span>
                     </span>
                   </>
                 }
@@ -154,14 +155,14 @@ export default async function EmployeeHomePage() {
               </span>
               <div>
                 <p className="text-base font-semibold text-slate-900">{link.label}</p>
-                <p className="mt-1 text-sm text-slate-500">{link.description}</p>
+                <p className="mt-1 hidden text-sm text-slate-500 sm:block">{link.description}</p>
               </div>
             </Link>
           );
         })}
       </div>
 
-      <div className="mt-12 border-t border-slate-200 pt-6">
+      <div className="mt-8 border-t border-slate-200 pt-6 sm:mt-12">
         <p className="mb-3 text-center text-xs font-medium uppercase tracking-wide text-slate-400">
           Part of the Fauji Food Vertical
         </p>
@@ -174,7 +175,7 @@ export default async function EmployeeHomePage() {
             { src: "/logos/opa-logo.png", alt: "Opa!" },
           ].map((brand) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={brand.alt} src={brand.src} alt={brand.alt} className="h-6 w-auto object-contain" />
+            <img key={brand.alt} src={brand.src} alt={brand.alt} className="h-5 w-auto object-contain sm:h-6" />
           ))}
         </div>
       </div>

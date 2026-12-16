@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { queueItEmails } from "@/lib/it/notifications";
-import { BBC_CATEGORIES, BBC_RELATED_TO } from "@/lib/hse/bbc";
 
 // Expected failures are RETURNED, not thrown (Next.js hides a thrown message in production);
 // the form shows `error` inline.
@@ -38,10 +37,11 @@ export async function submitBbc(
   if (!input.departmentId) return { error: "Please choose the department." };
   if (input.location.trim().length < 2)
     return { error: "Please write the location or area." };
-  if (!(BBC_RELATED_TO as readonly string[]).includes(input.relatedTo)) {
+  // The lists live in hse.bbc_options; the database checks the choice is an active option.
+  if (!input.relatedTo.trim()) {
     return { error: "Please choose what the observation is related to." };
   }
-  if (!(BBC_CATEGORIES as readonly string[]).includes(input.category)) {
+  if (!input.category.trim()) {
     return { error: "Please choose the observation category." };
   }
   if (input.details.trim().length < 5)

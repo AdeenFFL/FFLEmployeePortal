@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
+import { activeNames, getBbcOptions } from "@/lib/hse/options";
 import { BbcForm } from "./bbc-form";
 
 // New BBC: the observer's own details come from their profile (shown, not typed), the date and
@@ -10,16 +11,18 @@ export default async function NewBbcPage() {
   const supabase = await createClient();
   const hse = supabase.schema("hse");
 
-  const [profileResult, unitsResult] = await Promise.all([
+  const [profileResult, unitsResult, optionsResult] = await Promise.all([
     hse.rpc("my_observer_profile"),
     hse.rpc("list_units"),
+    getBbcOptions(supabase),
   ]);
   const profile = profileResult.data?.[0] ?? null;
   const units = unitsResult.data ?? [];
-  const loadError = profileResult.error ?? unitsResult.error;
+  const loadError =
+    profileResult.error ?? unitsResult.error ?? optionsResult.error;
 
   return (
-    <div className="mx-auto max-w-2xl py-6">
+    <div className="mx-auto flex max-w-2xl flex-1 flex-col pt-6 lg:max-w-5xl">
       <div className="mb-4 flex items-center gap-3">
         <Link
           href="/hse/bbc"
@@ -46,6 +49,8 @@ export default async function NewBbcPage() {
           departments={units
             .filter((u) => u.type === "Department")
             .map(({ id, name }) => ({ id, name }))}
+          relatedToOptions={activeNames(optionsResult.options, "related_to")}
+          categoryOptions={activeNames(optionsResult.options, "category")}
         />
       )}
     </div>

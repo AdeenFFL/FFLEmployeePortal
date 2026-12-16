@@ -1,27 +1,38 @@
-// BBC (Behaviour-Based Compliance) choices: the same lists the database checks
-// (hse.bbc_observations in talha_hse_0001).
-export const BBC_RELATED_TO = [
-  "Safety",
-  "Health",
-  "Environment",
-  "Quality / Food Safety",
-  "Others",
-] as const;
-
-export const BBC_CATEGORIES = [
-  "Unsafe Behaviour",
-  "Unsafe Condition",
-  "Near Miss",
-] as const;
+// BBC (Behaviour-Based Compliance). The Related to and Category lists live in hse.bbc_options
+// (talha_hse_0005) and are managed on HSE Settings; see lib/hse/options.ts.
 
 export const BBC_STATUSES = ["Open", "Closed"] as const;
 
-// One look for every HSE page: a colour per category.
-export const BBC_CATEGORY_STYLES: Record<string, { tag: string }> = {
-  "Unsafe Behaviour": { tag: "bg-amber-50 text-amber-800 ring-amber-200" },
-  "Unsafe Condition": { tag: "bg-orange-50 text-orange-800 ring-orange-200" },
-  "Near Miss": { tag: "bg-red-50 text-red-700 ring-red-200" },
+// Colours an option (a category tag) can have; the same list the database checks.
+export const BBC_OPTION_COLOURS = [
+  "slate",
+  "amber",
+  "orange",
+  "red",
+  "rose",
+  "violet",
+  "sky",
+  "emerald",
+  "teal",
+] as const;
+export type BbcOptionColour = (typeof BBC_OPTION_COLOURS)[number];
+
+// Tag look per colour (full class names, so Tailwind keeps them).
+export const BBC_COLOUR_TAGS: Record<BbcOptionColour, string> = {
+  slate: "bg-slate-50 text-slate-700 ring-slate-200",
+  amber: "bg-amber-50 text-amber-800 ring-amber-200",
+  orange: "bg-orange-50 text-orange-800 ring-orange-200",
+  red: "bg-red-50 text-red-700 ring-red-200",
+  rose: "bg-rose-50 text-rose-700 ring-rose-200",
+  violet: "bg-violet-50 text-violet-700 ring-violet-200",
+  sky: "bg-sky-50 text-sky-700 ring-sky-200",
+  emerald: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  teal: "bg-teal-50 text-teal-700 ring-teal-200",
 };
+
+export function colourTag(colour: string | undefined) {
+  return BBC_COLOUR_TAGS[colour as BbcOptionColour] ?? BBC_COLOUR_TAGS.slate;
+}
 
 export const BBC_MEDIA_BUCKET = "hse-bbc-media";
 

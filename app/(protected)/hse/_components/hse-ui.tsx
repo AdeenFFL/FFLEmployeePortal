@@ -1,14 +1,18 @@
-import { BBC_CATEGORY_STYLES, daysSince, openDaysText } from "@/lib/hse/bbc";
+import { colourTag, daysSince, openDaysText } from "@/lib/hse/bbc";
 
 // Shared pieces for the HSE pages, so categories, statuses and counts look the same everywhere.
 
-export function CategoryTag({ category }: { category: string }) {
-  const style = BBC_CATEGORY_STYLES[category];
+// colour: from HSE Settings (BBC options); grey when not known.
+export function CategoryTag({
+  category,
+  colour,
+}: {
+  category: string;
+  colour?: string;
+}) {
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-        style?.tag ?? "bg-slate-50 text-slate-700 ring-slate-200"
-      }`}
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${colourTag(colour)}`}
     >
       {category}
     </span>

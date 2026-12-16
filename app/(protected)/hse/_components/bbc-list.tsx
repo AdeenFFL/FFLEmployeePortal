@@ -49,6 +49,8 @@ export function BbcList({
   showObserver = false,
   emptyText,
   filters,
+  categoryColours = {},
+  search = false,
 }: {
   rows: BbcListRow[];
   tabs: BbcTab[]; // in screen order; a swipe moves along this order
@@ -59,6 +61,10 @@ export function BbcList({
   closedByText?: string;
   showObserver?: boolean;
   emptyText: Record<BbcTab, string>;
+  // Category name -> colour (HSE Settings).
+  categoryColours?: Record<string, string>;
+  // My BBCs: a search box that filters as you type (no reload).
+  search?: boolean;
   // Register only: plant and search (a normal GET form, so they reload the list).
   filters?: {
     action: string;
@@ -72,13 +78,30 @@ export function BbcList({
   const listRef = useRef<HTMLDivElement>(null);
   const slideDir = useRef<0 | 1 | -1>(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const [query, setQuery] = useState("");
 
+  const needle = query.trim().toLowerCase();
+  const found = needle
+    ? rows.filter((r) =>
+        [
+          r.bbc_number,
+          r.site_name,
+          r.department_name,
+          r.location,
+          r.related_to,
+          r.category,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle),
+      )
+    : rows;
   const counts: Record<BbcTab, number> = {
-    all: rows.length,
-    open: rows.filter((r) => r.status === "Open").length,
-    closed: rows.filter((r) => r.status === "Closed").length,
+    all: found.length,
+    open: found.filter((r) => r.status === "Open").length,
+    closed: found.filter((r) => r.status === "Closed").length,
   };
-  const shown = rows.filter(
+  const shown = found.filter(
     (r) =>
       tab === "all" ||
       (tab === "open" ? r.status === "Open" : r.status === "Closed"),
@@ -179,6 +202,20 @@ export function BbcList({
         </form>
       )}
 
+      {search && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpenId(null);
+          }}
+          placeholder="Search BBC no., plant, location…"
+          aria-label="Search my BBCs"
+          className="mb-3 min-h-11 w-full rounded-full border border-slate-300 bg-white px-4 py-1.5 text-base md:min-h-0 md:max-w-sm md:px-3 md:text-sm"
+        />
+      )}
+
       {variant === "counts" ? (
         <div className="mb-4 grid grid-cols-3 gap-2 sm:max-w-md">
           {tabs.map((t) => (
@@ -231,7 +268,7 @@ export function BbcList({
       >
         {shown.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-sm text-slate-500 shadow-sm">
-            {emptyText[tab]}
+            {needle ? "Nothing found." : emptyText[tab]}
           </div>
         ) : (
           <>
@@ -263,17 +300,26 @@ export function BbcList({
                     {open && (
                       <div className="flex flex-col gap-2 bg-slate-50/60 px-4 pb-3 pt-1 text-sm">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <CategoryTag category={r.category} />
+                          <CategoryTag
+                            category={r.category}
+                            colour={categoryColours[r.category]}
+                          />
                           <RelatedToText relatedTo={r.related_to} />
                         </div>
-                        <p className="text-xs text-slate-600">
-                          {r.site_name} · {r.department_name} · {r.location}
-                        </p>
-                        {withObserver && (
-                          <p className="text-xs text-slate-600">
-                            Observer: {r.observer_name ?? "Hidden"}
-                          </p>
-                        )}
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                          <RowDetail label="Plant" value={r.site_name} />
+                          <RowDetail
+                            label="Department"
+                            value={r.department_name}
+                          />
+                          <RowDetail label="Location" value={r.location} />
+                          {withObserver && (
+                            <RowDetail
+                              label="Observer"
+                              value={r.observer_name ?? "Hidden"}
+                            />
+                          )}
+                        </dl>
                         <Link
                           href={`/hse/bbc/${r.id}`}
                           className="mt-1 flex min-h-11 items-center justify-center rounded-full border border-blue-200 bg-white text-sm font-medium text-blue-700 active:bg-blue-50"
@@ -296,7 +342,8 @@ export function BbcList({
                     <th className="px-4 py-3">Posted</th>
                     <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3">Related to</th>
-                    <th className="px-4 py-3">Plant · Department</th>
+                    <th className="px-4 py-3">Plant</th>
+                    <th className="px-4 py-3">Department</th>
                     <th className="px-4 py-3">Location</th>
                     {withObserver && <th className="px-4 py-3">Observer</th>}
                     <th className="px-4 py-3">Status</th>
@@ -317,13 +364,19 @@ export function BbcList({
                         {formatPosted(r.posted_at)}
                       </td>
                       <td className="px-4 py-3">
-                        <CategoryTag category={r.category} />
+                        <CategoryTag
+                          category={r.category}
+                          colour={categoryColours[r.category]}
+                        />
                       </td>
                       <td className="px-4 py-3">
                         <RelatedToText relatedTo={r.related_to} />
                       </td>
                       <td className="px-4 py-3 text-slate-600">
-                        {r.site_name} · {r.department_name}
+                        {r.site_name}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {r.department_name}
                       </td>
                       <td
                         className="max-w-48 truncate px-4 py-3 text-slate-600"
@@ -348,5 +401,14 @@ export function BbcList({
         )}
       </div>
     </div>
+  );
+}
+
+function RowDetail({ label, value }: { label: string; value: string }) {
+  return (
+    <>
+      <dt className="text-slate-500">{label}</dt>
+      <dd className="min-w-0 break-words text-slate-800">{value}</dd>
+    </>
   );
 }

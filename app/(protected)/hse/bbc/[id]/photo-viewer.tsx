@@ -3,8 +3,19 @@
 import { useEffect, useState } from "react";
 import { XIcon } from "@/components/icons";
 
-// The BBC photo; tap it to see it full screen (tap anywhere, × or Esc to close).
-export function PhotoViewer({ src, alt }: { src: string; alt: string }) {
+// The BBC photo; tap it to see it full screen (tap the photo or the dark area, × or Esc to close).
+// Full screen has a dark strip on top: the BBC number, Download and ×.
+export function PhotoViewer({
+  src,
+  alt,
+  title,
+  downloadUrl,
+}: {
+  src: string;
+  alt: string;
+  title: string;
+  downloadUrl: string | null;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -28,7 +39,7 @@ export function PhotoViewer({ src, alt }: { src: string; alt: string }) {
         <img
           src={src}
           alt={alt}
-          className="mx-auto max-h-[28rem] rounded-lg object-contain"
+          className="mx-auto max-h-[28rem] rounded-lg object-contain lg:max-h-[70vh]"
         />
       </button>
 
@@ -38,22 +49,40 @@ export function PhotoViewer({ src, alt }: { src: string; alt: string }) {
           aria-modal="true"
           aria-label={alt}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3"
+          className="fixed inset-0 z-50 flex flex-col bg-black/90"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage */}
-          <img
-            src={src}
-            alt={alt}
-            className="max-h-full max-w-full object-contain"
-          />
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center gap-2 bg-black/60 px-3 py-2 text-white"
           >
-            <XIcon className="h-5 w-5" />
-          </button>
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+              {title}
+            </p>
+            {downloadUrl && (
+              <a
+                href={downloadUrl}
+                className="flex min-h-11 items-center rounded-full bg-white/15 px-4 text-sm font-medium hover:bg-white/25 active:bg-white/30"
+              >
+                Download
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 active:bg-white/30"
+            >
+              <XIcon className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage */}
+            <img
+              src={src}
+              alt={alt}
+              className="max-h-full max-w-full object-contain"
+            />
+          </div>
         </div>
       )}
     </>

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { daysSince } from "@/lib/hse/bbc";
+import { categoryColours, getBbcOptions } from "@/lib/hse/options";
 import { BbcList, type BbcListRow, type BbcTab } from "../_components/bbc-list";
 
 // BBC Register: the BBCs of the plants where I am HSE Manager / Officer (HSE Settings);
@@ -19,7 +20,10 @@ export default async function BbcRegisterPage({
   const q = (params.q ?? "").trim();
 
   const supabase = await createClient();
-  const { data, error } = await supabase.schema("hse").rpc("list_bbc");
+  const [{ data, error }, { options }] = await Promise.all([
+    supabase.schema("hse").rpc("list_bbc"),
+    getBbcOptions(supabase),
+  ]);
   const all = data ?? [];
 
   const plants = [
@@ -80,6 +84,7 @@ export default async function BbcRegisterPage({
           defaultTab="open"
           variant="segmented"
           showObserver
+          categoryColours={categoryColours(options)}
           emptyText={{
             all: "Nothing here.",
             open: "Nothing here.",

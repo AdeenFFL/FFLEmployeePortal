@@ -10,9 +10,11 @@ import { LogIcon, PlusIcon, ShieldIcon } from "@/components/icons";
 export function HseBottomBar({
   canPost,
   canRegister,
+  openCount,
 }: {
   canPost: boolean;
   canRegister: boolean;
+  openCount: number; // open BBCs in my Register; shown as a red number
 }) {
   const pathname = usePathname();
   if (!canPost && !canRegister) return null;
@@ -58,7 +60,17 @@ export function HseBottomBar({
           aria-current={onRegister ? "page" : undefined}
           className={item(onRegister)}
         >
-          <ShieldIcon className="h-5 w-5" />
+          <span className="relative">
+            <ShieldIcon className="h-5 w-5" />
+            {openCount > 0 && (
+              <span
+                className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white"
+                aria-label={`${openCount} open`}
+              >
+                {openCount > 99 ? "99+" : openCount}
+              </span>
+            )}
+          </span>
           Register
         </Link>
       )}

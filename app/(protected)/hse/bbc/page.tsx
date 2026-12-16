@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { daysSince } from "@/lib/hse/bbc";
+import { categoryColours, getBbcOptions } from "@/lib/hse/options";
 import { BbcList, type BbcListRow } from "../_components/bbc-list";
 
 // BBC home: New BBC, and the BBCs I posted (RLS on hse.bbc_observations returns only my own).
@@ -16,14 +17,17 @@ export default async function BbcHomePage({
   const tab = tabParam === "open" || tabParam === "closed" ? tabParam : "all";
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .schema("hse")
-    .from("bbc_observations")
-    .select(
-      "id, bbc_number, posted_at, site_name, department_name, location, related_to, category, status, closed_by_observer",
-    )
-    .order("posted_at", { ascending: false })
-    .limit(200);
+  const [{ data, error }, { options }] = await Promise.all([
+    supabase
+      .schema("hse")
+      .from("bbc_observations")
+      .select(
+        "id, bbc_number, posted_at, site_name, department_name, location, related_to, category, status, closed_by_observer",
+      )
+      .order("posted_at", { ascending: false })
+      .limit(200),
+    getBbcOptions(supabase),
+  ]);
   const all = data ?? [];
   const rows: BbcListRow[] = all.map((r) => ({
     ...r,
@@ -65,6 +69,8 @@ export default async function BbcHomePage({
           variant="counts"
           allLabel="Posted"
           closedByText="by you"
+          search
+          categoryColours={categoryColours(options)}
           emptyText={{
             all: "No BBCs yet.",
             open: "No open BBCs.",

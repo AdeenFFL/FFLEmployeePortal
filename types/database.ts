@@ -1031,6 +1031,18 @@ export type AssetValue = {
 // HSE Management (talha_hse_0001).
 export type HseContactRole = "hse_manager" | "hse_officer" | "dept_head" | "dept_dm";
 export type HseBbcStatus = "Open" | "Closed";
+// talha_hse_0005: the Related to / Category lists, managed on HSE Settings.
+export type HseBbcOptionKind = "related_to" | "category";
+export type HseBbcOption = {
+  id: string;
+  kind: HseBbcOptionKind;
+  name: string;
+  colour: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  created_by: string | null;
+};
 export type HseBbcObservation = {
   id: string;
   bbc_number: string;
@@ -2764,6 +2776,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      bbc_options: {
+        Row: HseBbcOption;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       // talha_hse_0003: roles listed first on HSE Roles & Permissions.
       hse_roles: {
         Row: { role_id: string; created_at: string; created_by: string | null };
@@ -2844,6 +2862,23 @@ export type Database = {
       };
       remove_contact: {
         Args: { p_contact_id: string };
+        Returns: undefined;
+      };
+      // talha_hse_0005: Related to / Category lists.
+      add_bbc_option: {
+        Args: { p_kind: HseBbcOptionKind; p_name: string; p_colour?: string };
+        Returns: string;
+      };
+      set_bbc_option_active: {
+        Args: { p_id: string; p_active: boolean };
+        Returns: undefined;
+      };
+      move_bbc_option: {
+        Args: { p_id: string; p_direction: number };
+        Returns: undefined;
+      };
+      set_bbc_option_colour: {
+        Args: { p_id: string; p_colour: string };
         Returns: undefined;
       };
       // talha_hse_0002: register, detail, closing.
