@@ -301,7 +301,7 @@ export function Sidebar({
         { href: "/hse/settings", label: "HSE Settings", permission: "hse.settings.manage" },
         {
           href: "/hse/admin/roles",
-          label: "HSE Roles & Permissions",
+          label: "HSE Permissions",
           permission: "hse.manage_role_permissions",
         },
       ],

@@ -538,10 +538,12 @@ export function BbcForm({
   ];
 
   return (
-    <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
-      <div className="flex flex-1 flex-col gap-4">
+    // Laptops: profile across the top, the steps, then the step card with "Your BBC" beside it at
+    // the same height, and Back / Next under the card.
+    <div className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-6 lg:gap-y-4">
+      <div className="flex flex-1 flex-col gap-4 lg:contents">
         {/* The observer, from the profile. */}
-        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm lg:col-span-2 lg:row-start-1">
           <span
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800"
             aria-hidden="true"
@@ -564,7 +566,10 @@ export function BbcForm({
         </section>
 
         {/* Progress: tap a finished step to go back to it. */}
-        <ol className="grid grid-cols-5 gap-1.5" aria-label="Steps">
+        <ol
+          className="grid grid-cols-5 gap-1.5 lg:col-start-1 lg:row-start-2"
+          aria-label="Steps"
+        >
           {STEPS.map((label, i) => {
             const current = i === step;
             const finished = i < step;
@@ -610,7 +615,7 @@ export function BbcForm({
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
-          className="flex min-h-[22rem] flex-1 touch-pan-y flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+          className="flex min-h-[22rem] flex-1 touch-pan-y flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-start-1 lg:row-start-3"
         >
           <h2 className="text-sm font-semibold text-slate-900">
             <span className="mr-2 text-xs font-medium text-slate-400">
@@ -1040,8 +1045,8 @@ export function BbcForm({
           )}
         </section>
 
-        {/* Back / Next, always at the bottom of the screen. */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 sm:mx-0 sm:rounded-xl sm:border">
+        {/* Back / Next: a bar stuck to the bottom of the screen; laptops: plain buttons under the card. */}
+        <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 sm:mx-0 sm:rounded-xl sm:border lg:static lg:col-start-1 lg:row-start-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
           {error && (
             <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
@@ -1082,7 +1087,7 @@ export function BbcForm({
       </div>
 
       {/* Laptops only: "Your BBC" so far. */}
-      <aside className="hidden flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-4 lg:flex lg:self-start">
+      <aside className="hidden flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-start-2 lg:row-start-3 lg:flex">
         <h2 className="text-sm font-semibold text-slate-900">Your BBC</h2>
         <button
           type="button"

@@ -2782,13 +2782,6 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
-      // talha_hse_0003: roles listed first on HSE Roles & Permissions.
-      hse_roles: {
-        Row: { role_id: string; created_at: string; created_by: string | null };
-        Insert: never;
-        Update: never;
-        Relationships: [];
-      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -2938,18 +2931,15 @@ export type Database = {
         Args: { p_id: string; p_remarks: string };
         Returns: undefined;
       };
-      // talha_hse_0003: HSE Roles & Permissions.
+      // talha_hse_0003: HSE Permissions.
       set_role_hse_permission: {
         Args: { p_role_id: string; p_permission_id: string; p_granted: boolean };
         Returns: undefined;
       };
-      create_hse_role: {
-        Args: { p_name: string; p_description: string | null };
-        Returns: string;
-      };
-      set_hse_role_tag: {
-        Args: { p_role_id: string; p_is_hse: boolean };
-        Returns: undefined;
+      // talha_hse_0007: roles the signed-in person may not change (admin / own).
+      locked_roles: {
+        Args: Record<string, never>;
+        Returns: { role_id: string; reason: "admin" | "own" }[];
       };
       // talha_hse_0004
       role_grant_names: {

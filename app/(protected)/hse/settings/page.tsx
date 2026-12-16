@@ -7,7 +7,7 @@ import { OptionsBoard } from "./options-board";
 
 // HSE Settings: per plant, who is HSE Manager and HSE Officer (they see the plant's BBCs and the
 // observer), and per plant + department, who is the Head and DM (they get the BBC emails). The
-// roles in HSE Roles & Permissions only open the screens; this decides which plant.
+// roles in HSE Permissions only open the screens; this decides which plant.
 // Second tab (?tab=options): the Related to / Category lists of the New BBC form.
 export default async function HseSettingsPage({
   searchParams,
