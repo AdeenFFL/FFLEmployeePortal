@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { BbcCard, BbcCardSkeleton } from "./[id]/bbc-card";
+import { BbcPopup } from "../_components/bbc-popup";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { daysSince } from "@/lib/hse/bbc";
@@ -10,10 +13,11 @@ import { BbcList, type BbcListRow } from "../_components/bbc-list";
 export default async function BbcHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; bbc?: string }>;
 }) {
   await requirePermission("hse.bbc.post");
-  const { tab: tabParam } = await searchParams;
+  const { tab: tabParam, bbc } = await searchParams;
+  const popupId = bbc && /^[0-9a-f-]{36}$/i.test(bbc) ? bbc : null;
   const tab = tabParam === "open" || tabParam === "closed" ? tabParam : "all";
 
   const supabase = await createClient();
@@ -77,6 +81,14 @@ export default async function BbcHomePage({
             closed: "No closed BBCs yet.",
           }}
         />
+      )}
+      {/* A BBC tapped in the list opens here as a popup. */}
+      {popupId && (
+        <BbcPopup key={popupId}>
+          <Suspense fallback={<BbcCardSkeleton />}>
+            <BbcCard id={popupId} variant="popup" />
+          </Suspense>
+        </BbcPopup>
       )}
     </div>
   );

@@ -17,6 +17,8 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
 
   function onTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     if (off || refreshing) return;
+    // Not inside a popup or the full-screen photo (they have their own drag).
+    if ((e.target as Element).closest('[role="dialog"]')) return;
     // <main> is the part of the screen that scrolls; only start at its very top.
     const scroller = e.currentTarget.closest("main");
     if (scroller && scroller.scrollTop > 0) return;

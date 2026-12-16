@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ChevronDownIcon } from "@/components/icons";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatPosted } from "@/lib/hse/bbc";
+import { markPopupOpenedFromList } from "./bbc-popup";
 import { BbcStatusTag, CategoryTag, RelatedToText } from "./hse-ui";
 
 // The BBC list on My BBCs and the BBC Register. Tabs (All / Open / Closed) switch here in the
 // browser with a slide, and on a phone a sideways swipe on the list changes the tab too.
-// Phones: slim rows (BBC no., date, status) that open on tap; wider screens: a table.
+// Phones: slim rows (BBC no., date, status); wider screens: a table. Tapping a BBC opens it as a
+// popup on this page (?bbc=<id>, bbc-popup.tsx).
 
 export type BbcListRow = {
   id: string;
@@ -74,7 +76,9 @@ export function BbcList({
   };
 }) {
   const [tab, setTab] = useState<BbcTab>(initialTab);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const listRef = useRef<HTMLDivElement>(null);
   const slideDir = useRef<0 | 1 | -1>(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -127,7 +131,6 @@ export function BbcList({
     if (next === tab) return;
     slideDir.current = tabs.indexOf(next) > tabs.indexOf(tab) ? 1 : -1;
     setTab(next);
-    setOpenId(null);
     // Keep the address bar in step, so refresh and Back land on the same tab.
     const url = new URL(window.location.href);
     if (next === defaultTab) url.searchParams.delete("tab");
@@ -161,6 +164,15 @@ export function BbcList({
     />
   );
   const withObserver = showObserver && rows.some((r) => r.observer_name);
+
+  // This page with ?bbc=<id> (keeping plant, search and the current tab).
+  function popupHref(id: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === defaultTab) params.delete("tab");
+    else params.set("tab", tab);
+    params.set("bbc", id);
+    return `${pathname}?${params}`;
+  }
 
   return (
     <div>
@@ -208,7 +220,6 @@ export function BbcList({
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setOpenId(null);
           }}
           placeholder="Search BBC no., plant, location…"
           aria-label="Search my BBCs"
@@ -274,63 +285,27 @@ export function BbcList({
           <>
             {/* Phone: slim rows; tap to see the rest. */}
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:hidden">
-              {shown.map((r) => {
-                const open = openId === r.id;
-                return (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenId(open ? null : r.id)}
-                      aria-expanded={open}
-                      className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-slate-50"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-slate-900">
-                          {r.bbc_number}
-                        </span>
-                        <span className="block text-xs text-slate-500">
-                          {formatPosted(r.posted_at)}
-                        </span>
+              {shown.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={popupHref(r.id)}
+                    scroll={false}
+                    onClick={markPopupOpenedFromList}
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-slate-50"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900">
+                        {r.bbc_number}
                       </span>
-                      {status(r)}
-                      <ChevronDownIcon
-                        className={`h-4 w-4 shrink-0 text-slate-400 ${open ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                    {open && (
-                      <div className="flex flex-col gap-2 bg-slate-50/60 px-4 pb-3 pt-1 text-sm">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <CategoryTag
-                            category={r.category}
-                            colour={categoryColours[r.category]}
-                          />
-                          <RelatedToText relatedTo={r.related_to} />
-                        </div>
-                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                          <RowDetail label="Plant" value={r.site_name} />
-                          <RowDetail
-                            label="Department"
-                            value={r.department_name}
-                          />
-                          <RowDetail label="Location" value={r.location} />
-                          {withObserver && (
-                            <RowDetail
-                              label="Observer"
-                              value={r.observer_name ?? "Hidden"}
-                            />
-                          )}
-                        </dl>
-                        <Link
-                          href={`/hse/bbc/${r.id}`}
-                          className="mt-1 flex min-h-11 items-center justify-center rounded-full border border-blue-200 bg-white text-sm font-medium text-blue-700 active:bg-blue-50"
-                        >
-                          Open BBC →
-                        </Link>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+                      <span className="block text-xs text-slate-500">
+                        {formatPosted(r.posted_at)}
+                      </span>
+                    </span>
+                    {status(r)}
+                    <OpenArrow />
+                  </Link>
+                </li>
+              ))}
             </ul>
 
             {/* Wider screens: a table. */}
@@ -351,10 +326,20 @@ export function BbcList({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {shown.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50">
+                    <tr
+                      key={r.id}
+                      onClick={(e) => {
+                        if ((e.target as Element).closest("a")) return;
+                        markPopupOpenedFromList();
+                        router.push(popupHref(r.id), { scroll: false });
+                      }}
+                      className="cursor-pointer hover:bg-slate-50"
+                    >
                       <td className="px-4 py-3 font-medium">
                         <Link
-                          href={`/hse/bbc/${r.id}`}
+                          href={popupHref(r.id)}
+                          scroll={false}
+                          onClick={markPopupOpenedFromList}
                           className="text-blue-700 hover:underline"
                         >
                           {r.bbc_number}
@@ -404,11 +389,15 @@ export function BbcList({
   );
 }
 
-function RowDetail({ label, value }: { label: string; value: string }) {
+// The › on a phone row; "…" while the popup is loading.
+function OpenArrow() {
+  const { pending } = useLinkStatus();
   return (
-    <>
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="min-w-0 break-words text-slate-800">{value}</dd>
-    </>
+    <span
+      className="w-4 shrink-0 text-center text-slate-400"
+      aria-hidden="true"
+    >
+      {pending ? "…" : "›"}
+    </span>
   );
 }

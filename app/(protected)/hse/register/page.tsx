@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { BbcCard, BbcCardSkeleton } from "../bbc/[id]/bbc-card";
+import { BbcPopup } from "../_components/bbc-popup";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { daysSince } from "@/lib/hse/bbc";
@@ -10,7 +13,12 @@ import { BbcList, type BbcListRow, type BbcTab } from "../_components/bbc-list";
 export default async function BbcRegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; plant?: string; q?: string }>;
+  searchParams: Promise<{
+    tab?: string;
+    plant?: string;
+    q?: string;
+    bbc?: string;
+  }>;
 }) {
   await requirePermission("hse.bbc.register");
   const params = await searchParams;
@@ -18,6 +26,8 @@ export default async function BbcRegisterPage({
     params.tab === "closed" || params.tab === "all" ? params.tab : "open";
   const plant = params.plant ?? "";
   const q = (params.q ?? "").trim();
+  const popupId =
+    params.bbc && /^[0-9a-f-]{36}$/i.test(params.bbc) ? params.bbc : null;
 
   const supabase = await createClient();
   const [{ data, error }, { options }] = await Promise.all([
@@ -92,6 +102,14 @@ export default async function BbcRegisterPage({
           }}
           filters={{ action: "/hse/register", plants, plant, q }}
         />
+      )}
+      {/* A BBC tapped in the list opens here as a popup. */}
+      {popupId && (
+        <BbcPopup key={popupId}>
+          <Suspense fallback={<BbcCardSkeleton />}>
+            <BbcCard id={popupId} variant="popup" />
+          </Suspense>
+        </BbcPopup>
       )}
     </div>
   );
