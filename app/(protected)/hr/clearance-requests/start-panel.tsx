@@ -16,11 +16,16 @@ export function StartClearancePanel({
   signers,
   minDate,
   maxDate,
+  triggerLabel = "Start clearance for an employee",
+  triggerClassName = "rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700",
 }: {
   slots: SlotInfo[];
   signers: SignerScope[];
   minDate: string;
   maxDate: string;
+  // Optional: a shorter button where space is tight (the HR Dashboard's Clearance card).
+  triggerLabel?: string;
+  triggerClassName?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -74,9 +79,9 @@ export function StartClearancePanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        className={triggerClassName}
       >
-        Start clearance for an employee
+        {triggerLabel}
       </button>
 
       {open && (
