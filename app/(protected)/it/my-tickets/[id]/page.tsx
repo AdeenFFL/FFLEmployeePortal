@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/page-header";
+import { BackTitle } from "../../../_components/back-link";
+import { ChatUpdates } from "./chat-updates";
 import {
   checked,
   fetchAssetLabels,
@@ -23,7 +23,6 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
   StatusBadge,
-  Timeline,
 } from "../../_components/ticket-ui";
 
 // SCR-02 detail — the requester's view. RLS ("tickets select own, assigned, or it staff")
@@ -74,25 +73,22 @@ export default async function MyItTicketDetailPage({
   const isClosed = ticket.status === "Closed";
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title={`${ticket.ticket_number} · ${ticket.subject}`}
-        description={`Raised ${formatDateTime(ticket.created_at)}`}
-        action={
-          <Link href="/it/my-tickets" className={secondaryButtonClass}>
-            Back to my tickets
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-6xl py-4 md:py-6">
+      <BackTitle href="/requests" label="Back to My Requests" title={ticket.ticket_number} />
       <FormMessage error={error} notice={notice} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <section className={`${cardClass} p-6`}>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Phones: one column in the order ticket, resolution, confirm, facts, updates (the left
+          column is `contents` so its sections and the facts can be ordered together).
+          Laptops: the sections on the left, the facts on the right. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:gap-6">
+        <div className="contents lg:col-span-2 lg:block lg:space-y-6">
+          <section className={`${cardClass} order-1 p-4 sm:p-6`}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <StatusBadge status={ticket.status} />
               <PriorityBadge priority={ticket.priority} />
+              <span className="text-xs text-slate-500">Raised {formatDateTime(ticket.created_at)}</span>
             </div>
+            <h2 className="mb-2 text-base font-semibold text-slate-900">{ticket.subject}</h2>
             <p className="whitespace-pre-wrap text-sm text-slate-800">{ticket.description}</p>
             {(attachments ?? []).length > 0 && (
               <div className="mt-4 border-t border-slate-100 pt-4">
@@ -105,7 +101,7 @@ export default async function MyItTicketDetailPage({
           </section>
 
           {ticket.resolution_notes && (
-            <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-6">
+            <section className="order-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:p-6">
               <p className="mb-1 text-sm font-semibold text-emerald-800">Resolution from IT</p>
               <p className="whitespace-pre-wrap text-sm text-emerald-900">
                 {ticket.resolution_notes}
@@ -119,7 +115,7 @@ export default async function MyItTicketDetailPage({
           )}
 
           {awaitingConfirmation && (
-            <section className={`${cardClass} p-6`}>
+            <section className={`${cardClass} order-3 p-4 sm:p-6`}>
               <h2 className="mb-1 text-base font-semibold text-slate-900">
                 Is your issue resolved?
               </h2>
@@ -147,7 +143,7 @@ export default async function MyItTicketDetailPage({
                     placeholder="Any feedback (optional)"
                     className={inputClass}
                   />
-                  <button type="submit" className={primaryButtonClass}>
+                  <button type="submit" className={`${primaryButtonClass} w-full rounded-full sm:w-auto`}>
                     Yes, it&apos;s resolved
                   </button>
                 </form>
@@ -163,7 +159,7 @@ export default async function MyItTicketDetailPage({
                     placeholder="What's still not working?"
                     className={inputClass}
                   />
-                  <button type="submit" className={secondaryButtonClass}>
+                  <button type="submit" className={`${secondaryButtonClass} w-full rounded-full sm:w-auto`}>
                     Reopen ticket
                   </button>
                 </form>
@@ -171,9 +167,13 @@ export default async function MyItTicketDetailPage({
             </section>
           )}
 
-          <section className={`${cardClass} p-6`}>
+          <section className={`${cardClass} order-5 p-4 sm:p-6`}>
             <h2 className="mb-4 text-base font-semibold text-slate-900">Updates</h2>
-            <Timeline updates={updates ?? []} names={names} />
+            <ChatUpdates
+              updates={updates ?? []}
+              names={names}
+              myPersonId={ticket.requester_person_id}
+            />
 
             {!isClosed && (
               <form
@@ -191,16 +191,16 @@ export default async function MyItTicketDetailPage({
                   placeholder="Add a comment for IT…"
                   className={`${inputClass} mb-2`}
                 />
-                <button type="submit" className={primaryButtonClass}>
-                  Add comment
+                <button type="submit" className={`${primaryButtonClass} w-full rounded-full sm:w-auto`}>
+                  Send
                 </button>
               </form>
             )}
           </section>
         </div>
 
-        <aside className={`${cardClass} h-fit p-6`}>
-          <dl className="space-y-4">
+        <aside className={`${cardClass} order-4 h-fit p-4 sm:p-6`}>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:block lg:space-y-4">
             <Fact label="Request type">
               {maps.requestTypeNameById.get(ticket.request_type_id) ?? "—"}
             </Fact>

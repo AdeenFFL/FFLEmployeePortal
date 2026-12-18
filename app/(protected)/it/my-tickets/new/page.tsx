@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/page-header";
+import { BackTitle } from "../../../_components/back-link";
 import { fetchCategoryMaps, fetchOrgUnits } from "@/lib/it/ticket-data";
 import { createItTicket } from "../actions";
-import { FormMessage, secondaryButtonClass } from "../../_components/ticket-ui";
+import { FormMessage } from "../../_components/ticket-ui";
 import { TicketForm } from "./ticket-form";
 
 // SCR-01 — Raise IT Support Ticket.
@@ -25,16 +24,8 @@ export default async function NewItTicketPage({
     ]);
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title="Raise IT Ticket"
-        description="Tell IT what you need. You'll get a ticket number to track it."
-        action={
-          <Link href="/it/my-tickets" className={secondaryButtonClass}>
-            Back to my tickets
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-4xl py-4 md:py-6">
+      <BackTitle href="/requests/new" label="Back to Raise a Ticket" title="Raise IT Ticket" />
       <FormMessage error={error} />
       {/* key: a fresh, empty form on every visit, nothing left over from the last ticket. */}
       <TicketForm

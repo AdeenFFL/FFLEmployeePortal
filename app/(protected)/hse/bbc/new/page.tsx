@@ -25,9 +25,9 @@ export default async function NewBbcPage() {
     <div className="mx-auto flex max-w-2xl flex-1 flex-col pt-6 lg:max-w-5xl">
       <div className="mb-4 flex items-center gap-3">
         <Link
-          href="/hse/bbc"
-          title="Back to BBC"
-          aria-label="Back to BBC"
+          href="/home"
+          title="Back to Home"
+          aria-label="Back to Home"
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
         >
           ←

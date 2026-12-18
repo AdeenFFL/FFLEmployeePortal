@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { getCurrentUserNav } from "../../current-user";
-import { PageHeader } from "@/components/page-header";
+import { BackTitle } from "../../_components/back-link";
 import { TicketIcon, BuildingIcon, LogoutIcon } from "@/components/icons";
-import { secondaryButtonClass } from "../../it/_components/ticket-ui";
 import { ClearancePopup } from "../../hr/clearance/clearance-popup";
 import { MyClearanceCard } from "../../hr/clearance/my-clearance-card";
 
@@ -17,14 +16,14 @@ export default async function NewRequestPage() {
     {
       href: "/it/my-tickets/new",
       label: "IT issue",
-      description: "Hardware, software, access, accounts, or anything tech-related.",
+      description: "Hardware, software, access or accounts",
       icon: TicketIcon,
       permission: "module:it",
     },
     {
       href: "/hr/tickets",
       label: "HR question",
-      description: "Benefits, policy, or anything HR-related.",
+      description: "Benefits, policy or anything HR",
       icon: BuildingIcon,
       permission: "module:hr",
     },
@@ -32,7 +31,7 @@ export default async function NewRequestPage() {
       // HR clearance flow: opens the employee's Clearance card (as on the profile) in a popup.
       href: "/profile",
       label: "Clearance",
-      description: "Leaving the company? Submit your clearance request here.",
+      description: "Leaving the company",
       icon: LogoutIcon,
       permission: "hr.clearance.request_self",
       popup: true,
@@ -40,16 +39,8 @@ export default async function NewRequestPage() {
   ].filter((c) => granted.has(c.permission));
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title="Raise a Ticket"
-        description="Choose what this is about — you'll go straight to the right form."
-        action={
-          <Link href="/requests" className={secondaryButtonClass}>
-            Back to My Requests
-          </Link>
-        }
-      />
+    <div className="mx-auto max-w-3xl py-4 md:py-6">
+      <BackTitle href="/requests" label="Back to My Requests" title="Raise a Ticket" />
 
       {choices.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -58,11 +49,11 @@ export default async function NewRequestPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-4">
           {choices.map((c) => {
             const Icon = c.icon;
             const cardClass =
-              "group flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md";
+              "group flex w-full items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all active:bg-slate-50 hover:border-blue-200 sm:flex-col sm:items-start sm:gap-3 sm:p-6 sm:hover:-translate-y-0.5 sm:hover:shadow-md";
             if ("popup" in c && c.popup) {
               return (
                 <ClearancePopup
@@ -70,13 +61,14 @@ export default async function NewRequestPage() {
                   triggerClassName={cardClass}
                   trigger={
                     <>
-                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100 sm:h-10 sm:w-10">
                         <Icon className="h-5 w-5" />
                       </span>
-                      <span className="block">
+                      <span className="block min-w-0 flex-1">
                         <span className="block text-base font-semibold text-slate-900">{c.label}</span>
-                        <span className="mt-1 block text-sm text-slate-500">{c.description}</span>
+                        <span className="mt-0.5 block text-sm text-slate-500">{c.description}</span>
                       </span>
+                      <span className="text-xl text-slate-300 sm:hidden" aria-hidden="true">›</span>
                     </>
                   }
                 >
@@ -90,13 +82,14 @@ export default async function NewRequestPage() {
                 href={c.href}
                 className={cardClass}
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100 sm:h-10 sm:w-10">
                   <Icon className="h-5 w-5" />
                 </span>
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-base font-semibold text-slate-900">{c.label}</p>
-                  <p className="mt-1 text-sm text-slate-500">{c.description}</p>
+                  <p className="mt-0.5 text-sm text-slate-500">{c.description}</p>
                 </div>
+                <span className="text-xl text-slate-300 sm:hidden" aria-hidden="true">›</span>
               </Link>
             );
           })}

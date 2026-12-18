@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIcon, PlusIcon, ShieldIcon } from "@/components/icons";
+import { HomeIcon, LogIcon, PlusIcon, ShieldIcon } from "@/components/icons";
 
-// Phone-only bar at the bottom of the HSE pages. It sticks to the bottom of the scrolling page
-// area (not the whole screen), so it never covers the sidebar. Hidden on the New BBC form, which
-// has its own Back / Next bar.
+// Phone-only bar at the bottom of the HSE pages (Home · My BBCs · New BBC · Register); on HSE
+// pages it takes the place of the portal's bottom bar (bottom-nav.tsx). It sticks to the bottom
+// of the scrolling page area. Hidden on the New BBC form, which has its own Back / Next bar.
 export function HseBottomBar({
   canPost,
   canRegister,
@@ -17,7 +17,6 @@ export function HseBottomBar({
   openCount: number; // open BBCs in my Register; shown as a red number
 }) {
   const pathname = usePathname();
-  if (!canPost && !canRegister) return null;
   if (pathname.startsWith("/hse/bbc/new")) return null;
 
   const onMine = pathname.startsWith("/hse/bbc");
@@ -31,8 +30,12 @@ export function HseBottomBar({
   return (
     <nav
       aria-label="HSE"
-      className="sticky bottom-0 z-20 -mx-4 -mb-10 mt-6 flex items-end gap-1 border-t border-slate-200 bg-white/95 px-4 pb-2 pt-1.5 md:hidden"
+      className="sticky bottom-0 z-20 -mx-4 -mb-10 mt-6 flex items-end gap-1 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
     >
+      <Link href="/home" className={item(false)}>
+        <HomeIcon className="h-5 w-5" />
+        Home
+      </Link>
       {canPost && (
         <Link
           href="/hse/bbc"

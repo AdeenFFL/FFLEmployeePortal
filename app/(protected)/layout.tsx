@@ -3,6 +3,7 @@ import { SubmitGuard } from "@/components/submit-guard";
 import { FormFeedback } from "@/components/form-feedback";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./topbar";
+import { BottomNav } from "./bottom-nav";
 import { getCurrentUserNav } from "./current-user";
 import { getRecentNotifications } from "./notification-actions";
 import { getNavExtras } from "./hr/clearance/clearance-nav";
@@ -41,7 +42,9 @@ export default async function ProtectedLayout({
           the page wider than the window: sideways scrolling and a white strip past the grey. */}
       <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar displayName={displayName} unreadCount={unreadCount} notifications={notifications} />
-        <main className="flex-1 overflow-y-auto px-8 pb-10">{children}</main>
+        <main className="flex-1 overflow-y-auto px-4 pb-10 md:px-8">{children}</main>
+        {/* Phones only: Home · Requests · Tasks · Account. */}
+        <BottomNav taskCount={navExtras.taskCount} />
       </div>
     </div>
   );

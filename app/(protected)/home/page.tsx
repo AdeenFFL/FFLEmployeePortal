@@ -1,181 +1,371 @@
-import Link from "next/link";
 import { getCurrentUserNav } from "../current-user";
+import { getNavExtras } from "../hr/clearance/clearance-nav";
 import { createClient } from "@/lib/supabase/server";
 import { listOpenAssignments } from "@/lib/it/assets";
-import { PageHeader } from "@/components/page-header";
-import { ClearancePopup } from "../hr/clearance/clearance-popup";
-import { MyClearanceCard } from "../hr/clearance/my-clearance-card";
-import { UserIcon, TicketIcon, BuildingIcon, KeyIcon, LaptopIcon, LogoutIcon, ShieldIcon } from "@/components/icons";
+import {
+  AlertTriangleIcon,
+  ArchiveIcon,
+  BarChartIcon,
+  BookIcon,
+  BuildingIcon,
+  ChatIcon,
+  ChecklistIcon,
+  ClipboardListIcon,
+  CogIcon,
+  GridIcon,
+  HelpCircleIcon,
+  HistoryIcon,
+  InboxIcon,
+  KeyIcon,
+  LaptopIcon,
+  LayersIcon,
+  LockIcon,
+  LogIcon,
+  LogoutIcon,
+  PackageIcon,
+  ShoppingBagIcon,
+  TagIcon,
+  TicketIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from "@/components/icons";
+import { PersonCard } from "../_components/person-card";
+import { ModuleGrid, type HomeItem, type ModuleTone } from "./module-grid";
 
-type IconComponent = (props: { className?: string }) => React.ReactElement;
-
-type QuickLink = {
-  href: string;
-  label: string;
-  description: string;
-  icon: IconComponent;
-  permission?: string;
-  count?: number;
-  // Opens the Clearance popup instead of navigating.
-  popup?: boolean;
-};
-
-// Access-based: which cards show up depends on the signed-in person's actual granted
-// permissions (not a role name — see lib/auth/granted-permissions.ts), same source of truth
-// proxy.ts already gates every route against — this is a shortcut to what they can already
-// reach, not a separate permission surface. Every role lands here now (lib/auth/home-path.ts),
-// so this is a real landing page, not just a fallback for people with no dedicated dashboard.
+// Home, like a banking app: a card with who you are, then one card per module with round icons.
+// Access-based: an icon shows only if the person holds its permission (the same keys as the
+// sidebar and lib/auth/route-permissions.ts, plus the sidebar's extra flags from
+// clearance-nav.ts), and a module with nothing allowed is left out. Every role lands here
+// (lib/auth/home-path.ts).
 export default async function EmployeeHomePage() {
-  const { displayName, permissions } = await getCurrentUserNav();
-  const granted = new Set(permissions);
+  const supabase = await createClient();
+  const [{ displayName, permissions }, navExtras, { data: personId }] =
+    await Promise.all([
+      getCurrentUserNav(),
+      getNavExtras(),
+      supabase.rpc("current_person_id"),
+    ]);
+  const granted = new Set([...permissions, ...navExtras.keys]);
+  const has = (permission?: string | string[]) =>
+    !permission ||
+    (Array.isArray(permission)
+      ? permission.some((p) => granted.has(p))
+      : granted.has(permission));
 
-  const assetCount = granted.has("module:it")
-    ? await (async () => {
-        const supabase = await createClient();
-        const { data: personId } = await supabase.rpc("current_person_id");
-        if (!personId) return 0;
-        const assignments = await listOpenAssignments(supabase, personId);
-        return assignments.length;
-      })()
-    : 0;
+  const [{ data: person }, assetCount] = await Promise.all([
+    personId
+      ? supabase
+          .from("persons")
+          .select(
+            "employee_code, designation, site:org_units!persons_site_id_fkey(name), department:org_units!persons_department_id_fkey(name)",
+          )
+          .eq("id", personId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    granted.has("module:it") && personId
+      ? listOpenAssignments(supabase, personId).then((a) => a.length)
+      : Promise.resolve(0),
+  ]);
+  const profile = person as {
+    employee_code: string | null;
+    designation: string | null;
+    site: { name: string } | null;
+    department: { name: string } | null;
+  } | null;
 
-  const quickLinks: QuickLink[] = [
+  const modules: { title: string; tone: ModuleTone; items: HomeItem[] }[] = [
     {
-      href: "/profile",
-      label: "My Profile",
-      description: "View and update your personal and employment details.",
-      icon: UserIcon,
+      title: "For you",
+      tone: "blue",
+      items: [
+        { href: "/profile", label: "My Profile", icon: UserIcon },
+        { href: "/requests/new", label: "Raise a Ticket", icon: TicketIcon },
+        { href: "/requests", label: "My Requests", icon: ClipboardListIcon },
+        {
+          href: "/it/my-work",
+          label: "My Tasks",
+          icon: ChecklistIcon,
+          permission: [
+            "it.tickets.read",
+            "it.tickets.update",
+            "it.onboarding.read",
+            "it.onboarding.update",
+            "it.onboarding.assign",
+            "clearance:is_signer",
+            "tasks:has_open",
+          ],
+          count: navExtras.taskCount,
+        },
+        {
+          href: "/it/my-assets",
+          label: "My Assets",
+          icon: LaptopIcon,
+          permission: "module:it",
+          count: assetCount,
+        },
+        {
+          href: "/profile",
+          label: "Clearance",
+          icon: LogoutIcon,
+          permission: "hr.clearance.request_self",
+          popup: true,
+        },
+        {
+          href: "/feedback",
+          label: "Anonymous Feedback",
+          icon: HelpCircleIcon,
+        },
+      ],
     },
     {
-      href: "/requests/new",
-      label: "Raise a Ticket",
-      description: "Report an IT issue or ask HR a question — we'll point you the right way.",
-      icon: TicketIcon,
+      title: "HSE",
+      tone: "emerald",
+      items: [
+        {
+          href: "/hse/bbc/new",
+          label: "Post a BBC",
+          icon: AlertTriangleIcon,
+          permission: "hse.bbc.post",
+        },
+        {
+          href: "/hse/bbc",
+          label: "My BBCs",
+          icon: LogIcon,
+          permission: "hse.bbc.post",
+        },
+        {
+          href: "/hse/register",
+          label: "BBC Register",
+          icon: BookIcon,
+          permission: "hse.bbc.register",
+        },
+        {
+          href: "/hse/settings",
+          label: "HSE Settings",
+          icon: CogIcon,
+          permission: "hse.settings.manage",
+        },
+        {
+          href: "/hse/admin/roles",
+          label: "HSE Permissions",
+          icon: LockIcon,
+          permission: "hse.manage_role_permissions",
+        },
+      ],
     },
     {
-      href: "/requests",
-      label: "My Requests",
-      description: "Track tickets and requests you've submitted.",
-      icon: TicketIcon,
+      title: "IT",
+      tone: "sky",
+      items: [
+        {
+          href: "/it/dashboard",
+          label: "Dashboard",
+          icon: GridIcon,
+          permission: "it.tickets.read",
+        },
+        {
+          href: "/it/requests",
+          label: "Requests",
+          icon: InboxIcon,
+          permission: ["it.tickets.read", "it.onboarding.read"],
+        },
+        {
+          href: "/it/reports",
+          label: "Reports",
+          icon: BarChartIcon,
+          permission: "it.tickets.read",
+        },
+        {
+          href: "/it/inventory",
+          label: "Asset Register",
+          icon: ArchiveIcon,
+          permission: "it.assets.read",
+        },
+        {
+          href: "/it/inventory/stock",
+          label: "Stock",
+          icon: PackageIcon,
+          permission: "it.stock.read",
+        },
+        {
+          href: "/it/procurement",
+          label: "Procurement",
+          icon: ShoppingBagIcon,
+          permission: [
+            "it.demands.create",
+            "it.demands.read",
+            "it.demands.read_all",
+            "it.demands.approve",
+            "it.invoices.approve",
+            "it.invoices.update",
+            "it.payments.update",
+            "it.vendors.update",
+            "it.products.update",
+            "it.procurement_settings.update",
+          ],
+        },
+        {
+          href: "/it/settings",
+          label: "Settings",
+          icon: CogIcon,
+          permission: [
+            "it.ticket_settings.update",
+            "it.onboarding.assign",
+            "it.onboarding.read",
+          ],
+        },
+        {
+          href: "/it/inventory/settings",
+          label: "Inventory Settings",
+          icon: CogIcon,
+          permission: "it.inventory_settings.update",
+        },
+        {
+          href: "/it/admin/roles",
+          label: "IT Permissions",
+          icon: LockIcon,
+          permission: "it.manage_role_permissions",
+        },
+      ],
     },
     {
-      // HSE (Talha): straight to the New BBC form.
-      href: "/hse/bbc/new",
-      label: "Post a BBC",
-      description: "Report something unsafe you saw.",
-      icon: ShieldIcon,
-      permission: "hse.bbc.post",
+      title: "HR",
+      tone: "violet",
+      items: [
+        {
+          href: "/hr/dashboard",
+          label: "Dashboard",
+          icon: GridIcon,
+          permission: "module:hr",
+        },
+        {
+          href: "/hr/tickets",
+          label: "HR Tickets",
+          icon: TicketIcon,
+          permission: "module:hr",
+        },
+        {
+          href: "/hr/feedback",
+          label: "Ticket Queue",
+          icon: InboxIcon,
+          permission: "hr.tickets.read",
+        },
+        {
+          href: "/hr/onboarding",
+          label: "Onboarding",
+          icon: UserPlusIcon,
+          permission: ["hr.onboarding.create", "it.onboarding.read"],
+        },
+        {
+          href: "/hr/clearance-home",
+          label: "Clearance",
+          icon: LogoutIcon,
+          permission: ["hr.clearance.read_all", "clearance:is_signer"],
+          count: navExtras.clearanceCount,
+        },
+        {
+          href: "/hr/feedback/anonymous",
+          label: "Anonymous Feedback",
+          icon: ChatIcon,
+          permission: "hr.anonymous_feedback.read",
+        },
+        {
+          href: "/hr/admin/categories",
+          label: "Ticket Categories",
+          icon: TagIcon,
+          permission: "hr.categories.update",
+        },
+        {
+          href: "/hr/admin/roles",
+          label: "HR Permissions",
+          icon: LockIcon,
+          permission: "hr.manage_role_permissions",
+        },
+      ],
     },
     {
-      href: "/it/my-assets",
-      label: "My Assets",
-      description:
-        assetCount > 0
-          ? `${assetCount} asset${assetCount === 1 ? "" : "s"} assigned to you.`
-          : "View the equipment currently assigned to you.",
-      icon: LaptopIcon,
-      permission: "module:it",
-      count: assetCount,
+      title: "Administration",
+      tone: "slate",
+      items: [
+        {
+          href: "/admin/users",
+          label: "Users",
+          icon: UsersIcon,
+          permission: "route:/admin/users",
+        },
+        {
+          href: "/admin/roles",
+          label: "Roles & Permissions",
+          icon: KeyIcon,
+          permission: "route:/admin/roles",
+        },
+        {
+          href: "/admin/departments",
+          label: "Departments",
+          icon: LayersIcon,
+          permission: "route:/admin/departments",
+        },
+        {
+          href: "/admin/sites",
+          label: "Sites",
+          icon: BuildingIcon,
+          permission: "route:/admin/sites",
+        },
+        {
+          href: "/admin/audit-log",
+          label: "Audit Log",
+          icon: HistoryIcon,
+          permission: "route:/admin/audit-log",
+        },
+      ],
     },
-    {
-      // The HR clearance flow replaced the old IT self-offboarding: this card opens the employee's
-      // Clearance card (the same as on the profile) in a popup.
-      href: "/profile",
-      label: "Clearance",
-      description: "Leaving the company? Submit your clearance request here.",
-      icon: LogoutIcon,
-      permission: "hr.clearance.request_self",
-      popup: true,
-    },
-    {
-      href: "/hr/dashboard",
-      label: "HR Management",
-      description: "Manage HR operations and employee support.",
-      icon: BuildingIcon,
-      permission: "module:hr",
-    },
-    {
-      href: "/admin/users",
-      label: "Administration",
-      description: "Manage users, roles, and permissions.",
-      icon: KeyIcon,
-      permission: "route:/admin/users",
-    },
-  ].filter((link) => !link.permission || granted.has(link.permission));
-
-  const firstName = displayName.split(" ")[0] || displayName;
+  ];
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title={`Welcome, ${firstName}`}
-        description="Here's quick access to what you can do in the portal."
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4 md:py-6">
+      {/* Who you are (tap for My Profile). */}
+      <PersonCard
+        href="/profile"
+        greeting="Welcome back"
+        name={displayName}
+        designation={profile?.designation}
+        code={profile?.employee_code}
+        department={profile?.department?.name}
+        site={profile?.site?.name}
       />
 
-      {/* Phones: compact two-per-row tiles (no description). */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        {quickLinks.map((link) => {
-          const LinkIcon = link.icon;
-          const cardClass =
-            "group flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:p-5";
-          if (link.popup) {
-            return (
-              <ClearancePopup
-                key={link.label}
-                triggerClassName={cardClass}
-                trigger={
-                  <>
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
-                      <LinkIcon className="h-5 w-5" />
-                    </span>
-                    <span className="block">
-                      <span className="block text-base font-semibold text-slate-900">{link.label}</span>
-                      <span className="mt-1 hidden text-sm text-slate-500 sm:block">{link.description}</span>
-                    </span>
-                  </>
-                }
-              >
-                <MyClearanceCard />
-              </ClearancePopup>
-            );
-          }
-          return (
-            <Link
-              key={link.label}
-              href={link.href}
-              className={cardClass}
-            >
-              <span className="relative flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
-                <LinkIcon className="h-5 w-5" />
-                {!!link.count && link.count > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
-                    {link.count > 99 ? "99+" : link.count}
-                  </span>
-                )}
-              </span>
-              <div>
-                <p className="text-base font-semibold text-slate-900">{link.label}</p>
-                <p className="mt-1 hidden text-sm text-slate-500 sm:block">{link.description}</p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      {modules.map((m) => (
+        <ModuleGrid
+          key={m.title}
+          title={m.title}
+          tone={m.tone}
+          items={m.items.filter((item) => has(item.permission))}
+        />
+      ))}
 
-      <div className="mt-8 border-t border-slate-200 pt-6 sm:mt-12">
+      <div className="mt-4 border-t border-slate-200 pt-6">
         <p className="mb-3 text-center text-xs font-medium uppercase tracking-wide text-slate-400">
           Part of the Fauji Food Vertical
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 opacity-70 grayscale">
           {[
             { src: "/logos/ffl-logo-blue.jpg", alt: "Fauji Foods Limited" },
-            { src: "/logos/fresh-n-freeze-logo.png", alt: "Fauji Fresh n Freeze" },
+            {
+              src: "/logos/fresh-n-freeze-logo.png",
+              alt: "Fauji Fresh n Freeze",
+            },
             { src: "/logos/fauji-cereals-logo.png", alt: "Fauji Cereals" },
             { src: "/logos/nurpur-logo.png", alt: "Nurpur" },
             { src: "/logos/opa-logo.png", alt: "Opa!" },
           ].map((brand) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={brand.alt} src={brand.src} alt={brand.alt} className="h-5 w-auto object-contain sm:h-6" />
+            <img
+              key={brand.alt}
+              src={brand.src}
+              alt={brand.alt}
+              className="h-5 w-auto object-contain sm:h-6"
+            />
           ))}
         </div>
       </div>

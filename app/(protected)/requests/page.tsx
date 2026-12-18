@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/page-header";
 import { StatusPill } from "@/components/status-pill";
 import { primaryButtonClass } from "../it/_components/ticket-ui";
 import { formatTimestamp } from "../hr/clearance-requests/clearance-view";
@@ -54,7 +53,21 @@ const dayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const formatDay = (value: string) => dayFormat.format(new Date(`${value}T00:00:00+05:00`));
 
-export default async function MyRequestsPage() {
+// Finished requests; everything else counts as open.
+const CLOSED = new Set(["Resolved", "Completed", "Closed", "Cancelled"]);
+const SHOWS = [
+  { key: "all", label: "All" },
+  { key: "open", label: "Open" },
+  { key: "closed", label: "Closed" },
+] as const;
+
+export default async function MyRequestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string }>;
+}) {
+  const sp = await searchParams;
+  const show = SHOWS.find((s) => s.key === sp.show)?.key ?? "all";
   const supabase = await createClient();
   const { data: personId } = await supabase.rpc("current_person_id");
 
@@ -167,19 +180,43 @@ export default async function MyRequestsPage() {
           ? `${signedByCase.get(c.id) ?? 0} of ${(slotCount ?? 0) - (skippedByCase.get(c.id) ?? 0)} signed`
           : undefined,
     })),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .filter((r) => show === "all" || (show === "closed") === CLOSED.has(r.status));
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title="My Requests"
-        description="Every ticket and request you've submitted, across HR and IT, in one place."
-        action={
-          <Link href="/requests/new" className={primaryButtonClass}>
-            + New
+    <div className="py-4 md:py-6">
+      <div className="mb-4 flex items-center justify-between gap-3 md:mb-6">
+        <h1 className="text-xl font-bold text-slate-900 md:text-2xl">My Requests</h1>
+        <Link href="/requests/new" className={`hidden md:inline-block ${primaryButtonClass}`}>
+          + New
+        </Link>
+        <Link
+          href="/requests/new"
+          aria-label="New request"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-2xl leading-none text-white shadow-sm active:bg-blue-700 md:hidden"
+        >
+          +
+        </Link>
+      </div>
+
+      <nav
+        aria-label="Show"
+        className="mb-4 flex w-full rounded-full bg-slate-100 p-1 text-sm font-medium sm:w-fit"
+      >
+        {SHOWS.map((s) => (
+          <Link
+            key={s.key}
+            href={s.key === "all" ? "/requests" : `/requests?show=${s.key}`}
+            aria-current={show === s.key ? "page" : undefined}
+            className={`flex-1 rounded-full px-4 py-1.5 text-center sm:flex-none ${
+              show === s.key ? "bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-200" : "text-slate-600"
+            }`}
+          >
+            {s.label}
           </Link>
-        }
-      />
+        ))}
+      </nav>
 
       {clearanceError && (
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
@@ -202,10 +239,13 @@ export default async function MyRequestsPage() {
             HR chose you as the line manager of these leaving employees. Confirm once you have
             received their complete data.
           </p>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             {/* Newest request first: case numbers are zero-padded and given in order (CLR-000012). */}
             {[...(handovers ?? [])].sort((a, b) => b.case_number.localeCompare(a.case_number)).map((h) => (
-              <li key={h.case_id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+              <li
+                key={h.case_id}
+                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:px-5"
+              >
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900">{h.employee_name}</p>
                   <p className="text-xs text-slate-500">
@@ -229,11 +269,49 @@ export default async function MyRequestsPage() {
       )}
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <p className="text-sm text-slate-400">You haven&apos;t submitted anything yet.</p>
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-slate-400">
+            {show === "open"
+              ? "Nothing open."
+              : show === "closed"
+                ? "Nothing closed yet."
+                : "You haven’t submitted anything yet."}
+          </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <>
+        {/* Phones: one tappable card per request. */}
+        <ul className="flex flex-col gap-2 md:hidden">
+          {rows.map((r) => (
+            <li key={r.key}>
+              <Link
+                href={r.href}
+                className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm active:bg-slate-50"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${MODULE_BADGE[r.module]}`}>
+                      {r.module}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {dayFormat.format(new Date(r.createdAt))}
+                    </span>
+                  </span>
+                  <span className="mt-1 block truncate text-sm font-medium text-slate-900">{r.label}</span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <StatusPill label={r.status} tone={STATUS_TONE[r.status] ?? "neutral"} />
+                    {r.progress && <span className="text-xs text-slate-500">{r.progress}</span>}
+                  </span>
+                </span>
+                <span className="text-xl text-slate-300" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:block">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
               <tr>
@@ -268,6 +346,7 @@ export default async function MyRequestsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

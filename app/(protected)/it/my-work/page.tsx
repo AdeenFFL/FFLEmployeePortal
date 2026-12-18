@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/page-header";
 import { StatusPill } from "@/components/status-pill";
 import { CHECKLIST_STATUS_TONE } from "@/lib/it/onboarding";
 import { formatDate, STATUS_TONE, TASK_STATUS_TONE } from "@/lib/it/tickets";
@@ -249,25 +248,39 @@ export default async function MyWorkPage({
     return `/it/my-work${qs ? `?${qs}` : ""}`;
   };
   const pill = (active: boolean) =>
-    `rounded-full px-3 py-1 text-sm font-medium ${
-      active ? "bg-blue-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+    `shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium ${
+      active
+        ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
     }`;
 
   return (
-    <div className="py-6">
-      <PageHeader
-        title="My Tasks"
-      />
+    <div className="py-4 md:py-6">
+      <h1 className="mb-4 text-xl font-bold text-slate-900 md:mb-6 md:text-2xl">My Tasks</h1>
       <FormMessage error={sp.error} notice={sp.notice} />
 
-      <nav aria-label="Filters" className="mb-6 flex flex-wrap items-center gap-2">
-        <Link href={href({ show: "open" })} aria-current={show === "open" ? "page" : undefined} className={pill(show === "open")}>
-          To do
-        </Link>
-        <Link href={href({ show: "done" })} aria-current={show === "done" ? "page" : undefined} className={pill(show === "done")}>
-          Done
-        </Link>
-        <span className="mx-2 h-5 w-px bg-slate-200" aria-hidden />
+      {/* To do / Done as one switch; the kinds in a row that scrolls sideways on phones. */}
+      <nav
+        aria-label="Show"
+        className="mb-3 flex w-full rounded-full bg-slate-100 p-1 text-sm font-medium sm:w-fit"
+      >
+        {SHOWS.map((s) => (
+          <Link
+            key={s}
+            href={href({ show: s })}
+            aria-current={show === s ? "page" : undefined}
+            className={`flex-1 rounded-full px-5 py-1.5 text-center sm:flex-none ${
+              show === s ? "bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-200" : "text-slate-600"
+            }`}
+          >
+            {s === "open" ? "To do" : "Done"}
+          </Link>
+        ))}
+      </nav>
+      <nav
+        aria-label="Kind"
+        className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:mb-6 md:flex-wrap md:px-0"
+      >
         {TYPES.map((t) => (
           <Link
             key={t.key}
@@ -280,20 +293,23 @@ export default async function MyWorkPage({
         ))}
       </nav>
 
-      <section className={cardClass}>
+      <section className={`${cardClass} max-md:border-0 max-md:bg-transparent max-md:shadow-none`}>
         {rows.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm text-slate-400">
+          <p className="rounded-2xl bg-white px-6 py-12 text-center text-sm text-slate-400 max-md:border max-md:border-slate-200">
             {show === "open" ? "Nothing assigned to you right now." : "Nothing finished yet."}
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-slate-100">
             {rows.map((r) => {
               const overdue = show === "open" && r.due && r.due.slice(0, 10) < today;
               return (
                 <li key={r.key}>
+                  {/* Phones: a card each (red left edge when overdue). Laptops: rows in one card. */}
                   <Link
                     href={r.href}
-                    className="flex flex-col gap-2 px-5 py-4 hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
+                    className={`flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm active:bg-slate-50 md:flex-row md:items-center md:justify-between md:rounded-none md:border-0 md:px-5 md:py-4 md:shadow-none md:hover:bg-slate-50 ${
+                      overdue ? "border-l-4 border-l-red-500" : ""
+                    }`}
                   >
                     <div className="min-w-0">
                       <p className="text-xs text-slate-500">
@@ -302,7 +318,9 @@ export default async function MyWorkPage({
                         <span className="font-medium text-blue-700">{r.reference}</span>
                         {r.context && ` · ${r.context}`}
                       </p>
-                      <p className="truncate text-sm font-medium text-slate-900">{r.title}</p>
+                      <p className="text-sm font-medium text-slate-900 max-md:line-clamp-2 md:truncate">
+                        {r.title}
+                      </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {r.due && (

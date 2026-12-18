@@ -151,7 +151,11 @@ function LocationField({ sites, defaultSiteId }: { sites: Option[]; defaultSiteI
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={`${primaryButtonClass} disabled:opacity-60`}>
+    <button
+      type="submit"
+      disabled={pending}
+      className={`${primaryButtonClass} w-full rounded-full py-2.5 disabled:opacity-60 sm:w-auto sm:py-2`}
+    >
       {pending ? "Submitting…" : "Submit Ticket"}
     </button>
   );
@@ -206,7 +210,7 @@ export function TicketForm({
     <form
       action={action}
       autoComplete="off"
-      className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:space-y-6 sm:p-6"
     >
       <section className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-slate-50 px-4 py-3">
         <LocationField sites={sites} defaultSiteId={defaultSiteId} />
@@ -414,7 +418,8 @@ export function TicketForm({
         </div>
       </section>
 
-      <div className="flex justify-end border-t border-slate-100 pt-4">
+      {/* Phones: Submit stays pinned at the bottom of the screen while scrolling the form. */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 rounded-b-2xl border-t border-slate-100 bg-white/95 px-4 py-3 sm:static sm:mx-0 sm:mb-0 sm:flex sm:justify-end sm:rounded-none sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4">
         <SubmitButton />
       </div>
     </form>

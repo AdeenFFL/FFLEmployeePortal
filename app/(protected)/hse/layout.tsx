@@ -28,9 +28,8 @@ export default async function HseLayout({
   }
 
   return (
-    // Full height, so on a short page the bar still sits at the bottom of the screen. On phones
-    // -mx-4 takes back half of the 32px side padding the main layout gives every page.
-    <div className="-mx-4 flex min-h-full flex-col md:mx-0">
+    // Full height, so on a short page the bar still sits at the bottom of the screen.
+    <div className="flex min-h-full flex-col">
       {/* A page can take the leftover height with flex-1 (the New BBC card does). */}
       <PullToRefresh>
         <div className="flex flex-1 flex-col *:w-full">{children}</div>

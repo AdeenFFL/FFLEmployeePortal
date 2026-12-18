@@ -15,7 +15,6 @@ import {
   TicketIcon,
   HelpCircleIcon,
   ShieldIcon,
-  XIcon,
 } from "@/components/icons";
 
 type IconComponent = (props: { className?: string }) => React.ReactElement;
@@ -134,18 +133,8 @@ export function Sidebar({
     timeoutRef.current = setTimeout(() => setExpandedByHover(false), COLLAPSE_DELAY_MS);
   }
 
-  // Phones (below md): the sidebar is hidden and opens as a drawer from the ☰ button.
-  const [mobileOpen, setMobileOpen] = useState(false);
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileOpen]);
-
-  const collapsed = !expandedByHover && !mobileOpen;
+  // Phones (below md): no sidebar; Home and the bottom bar (bottom-nav.tsx) cover it.
+  const collapsed = !expandedByHover;
 
   const allBaseItems: NavLeaf[] = [
     { type: "link", href: effectiveHomePath, label: "Home", icon: HomeIcon },
@@ -487,41 +476,13 @@ export function Sidebar({
   }
 
   return (
-    <>
-    {/* Phones: ☰ opens the drawer (top left, in the top bar's empty corner). */}
-    <button
-      type="button"
-      onClick={() => setMobileOpen(true)}
-      aria-label="Open menu"
-      aria-expanded={mobileOpen}
-      className="fixed left-3 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm active:bg-slate-100 md:hidden"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden>
-        <path d="M4 6h16M4 12h16M4 18h16" />
-      </svg>
-    </button>
-    {mobileOpen && (
-      <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
-    )}
     <aside
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      // Phones: a link tap closes the drawer.
-      onClick={(e) => {
-        if (mobileOpen && (e.target as HTMLElement).closest("a")) setMobileOpen(false);
-      }}
-      className={`fixed inset-y-0 left-0 z-50 h-screen w-72 shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-slate-200 bg-white shadow-xl md:static md:z-auto md:flex md:shadow-none md:transition-[width] md:duration-200 md:ease-in-out ${
-        mobileOpen ? "flex" : "hidden"
-      } ${collapsed ? "md:w-16" : "md:w-64"}`}
+      className={`hidden h-screen shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-slate-200 bg-white transition-[width] duration-200 ease-in-out md:flex ${
+        collapsed ? "w-16" : "w-64"
+      }`}
     >
-      <button
-        type="button"
-        onClick={() => setMobileOpen(false)}
-        aria-label="Close menu"
-        className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 active:bg-slate-100 md:hidden"
-      >
-        <XIcon className="h-5 w-5" />
-      </button>
       <div className="flex w-fit items-center gap-2 px-3 py-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -593,6 +554,5 @@ export function Sidebar({
         </form>
       </div>
     </aside>
-    </>
   );
 }

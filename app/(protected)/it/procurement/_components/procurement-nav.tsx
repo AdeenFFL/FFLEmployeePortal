@@ -13,7 +13,7 @@ export function ProcurementNav({ tabs, canRaise }: { tabs: ProcurementTab[]; can
     !raising && (t.match ?? [t.href]).some((m) => pathname === m || pathname.startsWith(`${m}/`));
 
   return (
-    <div className="sticky top-0 z-10 -mx-8 mb-2 border-b border-slate-200 bg-slate-50/90 px-8 backdrop-blur">
+    <div className="sticky top-0 z-10 -mx-4 mb-2 border-b border-slate-200 bg-slate-50/90 px-4 backdrop-blur md:-mx-8 md:px-8">
       <div className="flex items-center gap-4">
         <p className="hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-400 md:block">
           Procurement
