@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
+import { getCurrentUserNav } from "../../current-user";
 import { EmployeesDirectory, type EmployeeRow } from "./employees-directory";
 
 // HR's own view of everyone onboarded so far — one row per person, linked back to the IT
@@ -8,7 +9,10 @@ import { EmployeesDirectory, type EmployeeRow } from "./employees-directory";
 // employee record itself (designation, department, site, employment type, joining date).
 export default async function HrEmployeesPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("hr_list_employees");
+  const [{ data, error }, { permissions }] = await Promise.all([supabase.rpc("hr_list_employees"), getCurrentUserNav()]);
+  // The same keys as "/hr/onboarding" in lib/auth/route-permissions.ts.
+  const granted = new Set(permissions);
+  const canViewOnboarding = granted.has("hr.onboarding.create") || granted.has("it.onboarding.read");
 
   const rows: EmployeeRow[] = (data ?? []).map((e) => ({
     id: e.id,
@@ -22,20 +26,17 @@ export default async function HrEmployeesPage() {
     status: e.status as EmployeeRow["status"],
     personalEmail: e.personal_email,
     phone: e.phone,
-    onboardingId: e.onboarding_request_id,
+    onboardingId: canViewOnboarding ? e.onboarding_request_id : null,
     onboardingNumber: e.onboarding_number,
     onboardingStatus: e.onboarding_status,
   }));
 
   return (
     <div className="py-6">
-      <PageHeader
-        title="Employees"
-        description="Everyone onboarded so far, linked to their IT onboarding request by employee ID."
-      />
+      <PageHeader title="Employees" description="Everyone onboarded so far, with their HR employee record." />
       {error ? (
-        <div className="rounded-2xl border border-slate-100 bg-white p-8 text-sm text-slate-500 shadow-sm">
-          You don't have access to the employee directory.
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600 shadow-sm">
+          You don&apos;t have access to the employee directory.
         </div>
       ) : (
         <EmployeesDirectory employees={rows} />
