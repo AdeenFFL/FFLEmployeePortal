@@ -24,7 +24,7 @@ export function StartClearancePanel({
   minDate: string;
   maxDate: string;
   // Optional: a shorter button where space is tight (the HR Dashboard's Clearance card).
-  triggerLabel?: string;
+  triggerLabel?: React.ReactNode;
   triggerClassName?: string;
 }) {
   const router = useRouter();

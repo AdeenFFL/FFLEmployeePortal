@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { PlusIcon } from "@/components/icons";
 
-// Building blocks for the HR dashboard's cards: one colour scheme (the portal's blue) on every
-// card, and only a title and numbers on each, so the whole dashboard fits on one screen.
+// Building blocks for the HR dashboard, in the portal's design system: white cards with a subtle
+// border and 12px corners on the light page background, blue accents, slate text. Every card uses
+// the same icon size, title style and padding.
 
 type Icon = (props: { className?: string }) => React.ReactNode;
 
@@ -10,103 +12,152 @@ export function formatCount(n: number | null) {
   return n === null ? "—" : n.toLocaleString();
 }
 
-const focusRing =
+export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2";
 
-const cardBase =
-  "relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-5 shadow-sm";
+export const cardClass = "rounded-xl border border-slate-200 bg-white shadow-sm";
 
-function TopStrip() {
-  return <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-blue-600" />;
-}
-
-function IconChip({ icon: IconComponent }: { icon: Icon }) {
+function IconChip({ icon: IconComponent, alert = false }: { icon: Icon; alert?: boolean }) {
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 ring-1 ring-blue-100">
+    <span
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+        alert ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700"
+      }`}
+    >
       <IconComponent className="h-5 w-5" />
     </span>
   );
 }
 
-// Open Tickets / Open Anonymous Feedback: the whole card opens the queue.
-export function CountCard({
+// A section of the dashboard: heading (and optional note or link) above its content.
+export function Section({
+  title,
+  aside,
+  className = "",
+  children,
+}: {
+  title: string;
+  aside?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={className}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// Summary card: icon, title, one number; the whole card opens its screen. `alert` marks a count
+// that needs attention (red icon and number, only while above zero).
+export function SummaryCard({
   href,
   icon,
   title,
   count,
-  className = "",
+  alert = false,
 }: {
   href: string;
   icon: Icon;
   title: string;
   count: number | null;
-  className?: string;
+  alert?: boolean;
 }) {
+  const showAlert = alert && (count ?? 0) > 0;
   return (
     <Link
       href={href}
-      className={`group ${cardBase} transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${focusRing} ${className}`}
+      className={`group ${cardClass} flex flex-col gap-2.5 p-4 transition-colors hover:border-blue-300 hover:shadow-md ${focusRing}`}
     >
-      <TopStrip />
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <IconChip icon={icon} />
-          <h2 className="text-base font-semibold text-slate-900 group-hover:text-blue-700">{title}</h2>
-        </div>
-        <span className="text-3xl font-bold tracking-tight text-blue-700">{formatCount(count)}</span>
+      <div className="flex items-center gap-3">
+        <IconChip icon={icon} alert={showAlert} />
+        <h3 className="text-sm font-medium leading-snug text-slate-700 group-hover:text-blue-700">{title}</h3>
       </div>
+      <p
+        className={`text-3xl font-bold leading-none tracking-tight ${showAlert ? "text-red-700" : "text-slate-900"}`}
+      >
+        {formatCount(count)}
+      </p>
     </Link>
   );
 }
 
-// Clearance / Onboarding / Offboarding: the title opens the screen; Open and Closed counts, and
-// at most one quick action.
-export function SummaryCard({
-  href,
-  icon,
-  title,
-  open,
-  closed,
-  action,
-  className = "",
+// Written out in full so Tailwind generates each class.
+const METRIC_COLUMNS = { 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" } as const;
+
+// One card holding several figures side by side (Your Work, Open Requests by Age), each clickable
+// when given an href, with an optional note under a figure and an optional link along the bottom.
+export function MetricsCard({
+  items,
+  columns = 3,
+  footer,
 }: {
-  href: string;
-  icon: Icon;
-  title: string;
-  open: number | null;
-  closed: number | null;
-  action?: React.ReactNode;
-  className?: string;
+  items: {
+    label: string;
+    value: number | null;
+    icon: Icon;
+    href?: string;
+    alert?: boolean;
+    footnote?: React.ReactNode;
+  }[];
+  columns?: keyof typeof METRIC_COLUMNS;
+  footer?: React.ReactNode;
 }) {
   return (
-    <section className={`${cardBase} ${className}`}>
-      <TopStrip />
-      <div className="flex items-center justify-between gap-3">
-        <Link href={href} className={`group flex min-w-0 items-center gap-3 rounded-lg ${focusRing}`}>
-          <IconChip icon={icon} />
-          <h2 className="text-base font-semibold text-slate-900 group-hover:text-blue-700 group-hover:underline">
-            {title} <span aria-hidden>→</span>
-          </h2>
-        </Link>
-        {action}
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Stat label="Open" value={open} highlight />
-        <Stat label="Closed" value={closed} />
-      </div>
-    </section>
-  );
-}
-
-function Stat({ label, value, highlight = false }: { label: string; value: number | null; highlight?: boolean }) {
-  return (
-    <div className={`rounded-lg px-3 py-2 ${highlight ? "bg-blue-50" : "bg-white"}`}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{label}</p>
-      <p className={`text-2xl font-bold tracking-tight ${highlight ? "text-blue-700" : "text-slate-900"}`}>
-        {formatCount(value)}
-      </p>
+    <div className={`${cardClass} flex flex-col`}>
+      <dl
+        className={`grid grid-cols-1 divide-y divide-slate-100 sm:divide-x sm:divide-y-0 ${METRIC_COLUMNS[columns]}`}
+      >
+        {items.map((item) => {
+          const showAlert = Boolean(item.alert) && (item.value ?? 0) > 0;
+          const body = (
+            <>
+              <dt className="flex items-center gap-2 text-sm font-medium text-slate-700 group-hover:text-blue-700">
+                <IconChip icon={item.icon} alert={showAlert} />
+                {item.label}
+              </dt>
+              <dd
+                className={`mt-3 text-3xl font-bold leading-none tracking-tight ${
+                  showAlert ? "text-red-700" : "text-slate-900"
+                }`}
+              >
+                {formatCount(item.value)}
+              </dd>
+              {item.footnote && <dd className="mt-2">{item.footnote}</dd>}
+            </>
+          );
+          return item.href ? (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`group block p-4 transition-colors first:rounded-tl-xl hover:bg-slate-50 ${focusRing}`}
+            >
+              {body}
+            </Link>
+          ) : (
+            <div key={item.label} className="p-4">
+              {body}
+            </div>
+          );
+        })}
+      </dl>
+      {footer && <div className="mt-auto border-t border-slate-100 px-4 py-2.5">{footer}</div>}
     </div>
   );
 }
 
-export const quickActionClass = `inline-flex shrink-0 items-center rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 ${focusRing}`;
+export const actionButtonClass = `inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 ${focusRing}`;
+
+// Icon + label for an action button, so every action reads the same.
+export function ActionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <PlusIcon className="h-4 w-4" />
+      {children}
+    </>
+  );
+}
