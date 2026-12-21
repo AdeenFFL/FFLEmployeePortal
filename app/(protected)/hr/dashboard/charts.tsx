@@ -1,4 +1,5 @@
-import { cardClass } from "./dashboard-cards";
+import { BarChartIcon } from "@/components/icons";
+import { Hint, cardClass } from "./dashboard-cards";
 
 // The dashboard's charts, drawn in plain HTML (no chart library). One blue for every single-measure
 // chart; Open vs Closed uses blue and green (validated as a colour-blind-safe pair). Bars are thin
@@ -16,20 +17,25 @@ export function ChartCard({
   id,
   title,
   subtitle,
+  hint,
   className = "",
   children,
 }: {
   id?: string;
   title: string;
   subtitle?: string;
+  hint?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <figure id={id} className={`${cardClass} flex scroll-mt-6 flex-col p-4 ${className}`}>
-      <figcaption className="mb-3">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-xs text-slate-600">{subtitle}</p>}
+      <figcaption className="mb-3 flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+        </div>
+        {hint && <Hint text={hint} />}
       </figcaption>
       {children}
     </figure>
@@ -37,7 +43,14 @@ export function ChartCard({
 }
 
 function EmptyChart({ text }: { text: string }) {
-  return <p className="flex flex-1 items-center justify-center py-8 text-sm text-slate-600">{text}</p>;
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-1.5 py-5 text-center">
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+        <BarChartIcon className="h-4 w-4" />
+      </span>
+      <p className="text-sm text-slate-500">{text}</p>
+    </div>
+  );
 }
 
 // Columns over time (Requests Raised per Week). Value on each cap, week under each column.
@@ -54,7 +67,7 @@ export function ColumnChart({
   if (max === 0) return <EmptyChart text={emptyText} />;
   return (
     <div>
-      <div className="flex h-28 items-end gap-2 border-b border-slate-300 px-1">
+      <div className="flex h-24 items-end gap-2 border-b border-slate-300 px-1">
         {data.map((d) => {
           const words = `${d.count} ${d.count === 1 ? unit[0] : unit[1]}`;
           return (
@@ -78,7 +91,7 @@ export function ColumnChart({
       </div>
       <div className="mt-1.5 flex gap-2 px-1">
         {data.map((d) => (
-          <span key={d.label} className="flex-1 text-center text-[11px] tabular-nums text-slate-600">
+          <span key={d.label} className="flex-1 text-center text-xs tabular-nums text-slate-600">
             {d.label}
           </span>
         ))}
@@ -138,7 +151,7 @@ export function OpenClosedList({
   if (rows.length === 0) return <EmptyChart text={emptyText} />;
   return (
     <div>
-      <ul className="mb-4 flex gap-4 text-xs text-slate-700" aria-label="Legend">
+      <ul className="mb-3 flex gap-4 text-xs text-slate-700" aria-label="Legend">
         <li className="flex items-center gap-1.5">
           <span aria-hidden className={`h-2.5 w-2.5 rounded-sm ${OPEN_FILL}`} /> Open
         </li>

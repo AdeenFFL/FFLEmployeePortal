@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
+import { ArrowRightIcon, InfoIcon } from "./icons";
 
 // Building blocks for the HR dashboard, in the portal's design system: white cards with a subtle
-// border and 12px corners on the light page background, blue accents, slate text. Every card uses
-// the same icon size, title style and padding.
+// border and shadow on the light grey page, blue for primary elements, red for overdue, slate text.
+// Every card uses the same corner radius, padding, icon size and heading style.
 
 type Icon = (props: { className?: string }) => React.ReactNode;
 
@@ -17,14 +18,39 @@ export const focusRing =
 
 export const cardClass = "rounded-xl border border-slate-200 bg-white shadow-sm";
 
+export const linkClass = `group inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline ${focusRing}`;
+
 function IconChip({ icon: IconComponent, alert = false }: { icon: Icon; alert?: boolean }) {
   return (
     <span
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-        alert ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700"
+        alert ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600"
       }`}
     >
-      <IconComponent className="h-5 w-5" />
+      <IconComponent className="h-[18px] w-[18px]" />
+    </span>
+  );
+}
+
+// "View all" style link with a small arrow.
+export function ArrowLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={linkClass}>
+      {children}
+      <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
+// A small (i) that shows an explanation on hover or keyboard focus, so definitions don't need
+// a paragraph of text on the page.
+export function Hint({ text }: { text: string }) {
+  return (
+    <span tabIndex={0} aria-label={text} className="group relative inline-flex rounded-full text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+      <InfoIcon className="h-4 w-4" />
+      <span className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-60 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-normal leading-snug text-white shadow-lg group-hover:block group-focus-visible:block">
+        {text}
+      </span>
     </span>
   );
 }
@@ -42,8 +68,8 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className={className}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+    <section className={`flex flex-col ${className}`}>
+      <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900">{title}</h2>
         {aside}
       </div>
@@ -52,8 +78,8 @@ export function Section({
   );
 }
 
-// Summary card: icon, title, one number; the whole card opens its screen. `alert` marks a count
-// that needs attention (red icon and number, only while above zero).
+// Summary card: icon beside a large number and a short label; the whole card opens its screen.
+// `alert` marks a count that needs attention (red, only while above zero).
 export function SummaryCard({
   href,
   icon,
@@ -71,86 +97,106 @@ export function SummaryCard({
   return (
     <Link
       href={href}
-      className={`group ${cardClass} flex flex-col gap-2.5 p-4 transition-colors hover:border-blue-300 hover:shadow-md ${focusRing}`}
+      className={`group ${cardClass} flex h-full items-center gap-3 p-3.5 transition hover:shadow-md ${
+        showAlert ? "border-red-200 hover:border-red-300" : "hover:border-blue-300"
+      } ${focusRing}`}
     >
-      <div className="flex items-center gap-3">
-        <IconChip icon={icon} alert={showAlert} />
-        <h3 className="text-sm font-medium leading-snug text-slate-700 group-hover:text-blue-700">{title}</h3>
+      <IconChip icon={icon} alert={showAlert} />
+      <div className="min-w-0">
+        <p className={`text-2xl font-bold leading-tight tabular-nums ${showAlert ? "text-red-700" : "text-slate-900"}`}>
+          {formatCount(count)}
+        </p>
+        <h3 className="truncate text-xs font-medium text-slate-600 group-hover:text-blue-700">{title}</h3>
       </div>
-      <p
-        className={`text-3xl font-bold leading-none tracking-tight ${showAlert ? "text-red-700" : "text-slate-900"}`}
-      >
-        {formatCount(count)}
-      </p>
     </Link>
   );
 }
 
-// Written out in full so Tailwind generates each class.
-const METRIC_COLUMNS = { 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" } as const;
-
-// One card holding several figures side by side (Your Work, Open Requests by Age), each clickable
-// when given an href, with an optional note under a figure and an optional link along the bottom.
-export function MetricsCard({
+// A card listing a few counts, one per row: icon, label, count aligned on the right.
+export function CountList({
   items,
-  columns = 3,
   footer,
 }: {
-  items: {
-    label: string;
-    value: number | null;
-    icon: Icon;
-    href?: string;
-    alert?: boolean;
-    footnote?: React.ReactNode;
-  }[];
-  columns?: keyof typeof METRIC_COLUMNS;
+  items: { label: string; value: number | null; icon: Icon; href?: string; alert?: boolean }[];
   footer?: React.ReactNode;
 }) {
   return (
-    <div className={`${cardClass} flex flex-col`}>
-      <dl
-        className={`grid grid-cols-1 divide-y divide-slate-100 sm:divide-x sm:divide-y-0 ${METRIC_COLUMNS[columns]}`}
-      >
+    <div className={`${cardClass} flex flex-1 flex-col`}>
+      <ul className="divide-y divide-slate-100">
         {items.map((item) => {
           const showAlert = Boolean(item.alert) && (item.value ?? 0) > 0;
           const body = (
             <>
-              <dt className="flex items-center gap-2 text-sm font-medium text-slate-700 group-hover:text-blue-700">
-                <IconChip icon={item.icon} alert={showAlert} />
-                {item.label}
-              </dt>
-              <dd
-                className={`mt-3 text-3xl font-bold leading-none tracking-tight ${
-                  showAlert ? "text-red-700" : "text-slate-900"
-                }`}
+              <IconChip icon={item.icon} alert={showAlert} />
+              <span className="flex-1 text-sm font-medium text-slate-700 group-hover:text-blue-700">{item.label}</span>
+              <span
+                className={`text-xl font-bold tabular-nums ${showAlert ? "text-red-700" : "text-slate-900"}`}
               >
                 {formatCount(item.value)}
-              </dd>
-              {item.footnote && <dd className="mt-2">{item.footnote}</dd>}
+              </span>
             </>
           );
-          return item.href ? (
-            <Link
-              key={item.label}
-              href={item.href}
-              className={`group block p-4 transition-colors first:rounded-tl-xl hover:bg-slate-50 ${focusRing}`}
-            >
-              {body}
-            </Link>
-          ) : (
-            <div key={item.label} className="p-4">
-              {body}
-            </div>
+          const rowClass = "flex items-center gap-3 px-4 py-2.5";
+          return (
+            <li key={item.label}>
+              {item.href ? (
+                <Link href={item.href} className={`group ${rowClass} transition-colors hover:bg-slate-50 ${focusRing}`}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={rowClass}>{body}</div>
+              )}
+            </li>
           );
         })}
-      </dl>
-      {footer && <div className="mt-auto border-t border-slate-100 px-4 py-2.5">{footer}</div>}
+      </ul>
+      {footer && <div className="mt-auto border-t border-slate-100 px-4 py-2">{footer}</div>}
     </div>
   );
 }
 
-export const actionButtonClass = `inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 ${focusRing}`;
+// A card of labelled thin progress bars (Open Requests by Age). `alert` rows are drawn in red.
+export function ProgressList({
+  rows,
+  total,
+}: {
+  rows: { label: string; value: number; alert?: boolean }[];
+  total: number;
+}) {
+  return (
+    <div className={`${cardClass} flex flex-1 flex-col justify-center gap-3.5 px-4 py-4`}>
+      {rows.map((r) => {
+        const pct = total > 0 ? Math.round((r.value / total) * 100) : 0;
+        const showAlert = Boolean(r.alert) && r.value > 0;
+        return (
+          <div
+            key={r.label}
+            title={`${pct}% of open requests`}
+            aria-label={`${r.label}: ${r.value} (${pct}% of open requests)`}
+            className="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-3"
+          >
+            <span className="text-sm text-slate-700">{r.label}</span>
+            <span className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+              {pct > 0 && (
+                <span
+                  className={`block h-full rounded-full ${showAlert ? "bg-red-600" : "bg-blue-600"}`}
+                  style={{ width: `${pct}%` }}
+                />
+              )}
+            </span>
+            <span
+              className={`text-right text-sm font-semibold tabular-nums ${showAlert ? "text-red-700" : "text-slate-900"}`}
+            >
+              {r.value.toLocaleString()}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export const actionButtonClass = `inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 ${focusRing}`;
 
 // Icon + label for an action button, so every action reads the same.
 export function ActionLabel({ children }: { children: React.ReactNode }) {

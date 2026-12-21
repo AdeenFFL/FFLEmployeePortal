@@ -210,10 +210,10 @@ export async function loadDashboard(
   const all = Object.values(stats).filter((s): s is TypeStats => Boolean(s));
 
   const ages: AgeBucket[] = [
-    { label: "Less than 1 day", count: 0 },
+    { label: "Under 1 day", count: 0 },
     { label: "1–3 days", count: 0 },
     { label: "3–7 days", count: 0 },
-    { label: "More than 7 days", count: 0 },
+    { label: "Over 7 days", count: 0 },
   ];
   for (const created of all.flatMap((s) => s.openCreated)) {
     const days = (now - Date.parse(created)) / DAY_MS;
