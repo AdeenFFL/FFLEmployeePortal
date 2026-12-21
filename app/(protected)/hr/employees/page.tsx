@@ -33,7 +33,7 @@ export default async function HrEmployeesPage() {
 
   return (
     <div className="py-6">
-      <PageHeader title="Employees" description="Everyone onboarded so far, with their HR employee record." />
+      <PageHeader title="Employees" />
       {error ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600 shadow-sm">
           You don&apos;t have access to the employee directory.

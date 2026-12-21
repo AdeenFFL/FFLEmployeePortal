@@ -290,7 +290,7 @@ export function EmployeesDirectory({ employees }: { employees: EmployeeRow[] }) 
           type="button"
           onClick={() => changeSort(key)}
           className={`inline-flex items-center gap-1 rounded uppercase tracking-wide ${
-            active ? "text-blue-700" : "text-slate-600 hover:text-slate-900"
+            active ? "text-white" : "text-white/80 hover:text-white"
           } ${focusRing}`}
         >
           {label}
@@ -334,7 +334,7 @@ export function EmployeesDirectory({ employees }: { employees: EmployeeRow[] }) 
                 aria-selected={selected}
                 onClick={() => changeStatus(s.key)}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  selected ? "bg-blue-600 text-white" : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                  selected ? "bg-blue-900 text-white" : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                 } ${focusRing}`}
               >
                 {s.label}
@@ -352,7 +352,7 @@ export function EmployeesDirectory({ employees }: { employees: EmployeeRow[] }) 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] table-fixed text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+            <thead className="border-b border-blue-900 bg-blue-900 text-xs text-white">
               <tr>
                 {sortHeader("name", "Employee", "w-[30%]")}
                 <th scope="col" className="w-[17%] px-4 py-2.5 font-semibold uppercase tracking-wide">
@@ -374,7 +374,6 @@ export function EmployeesDirectory({ employees }: { employees: EmployeeRow[] }) 
             <tbody className="text-slate-800">
               {pageRows.map((e) => {
                 const inactive = e.status !== "Active";
-                const subline = [e.designation, e.employeeCode ? `ID ${e.employeeCode}` : null].filter(Boolean).join(" · ");
                 return (
                   <tr key={e.id} className="border-b border-slate-100 last:border-0 even:bg-slate-50/70 hover:bg-blue-50/40">
                     <td className="px-4 py-2">
@@ -384,12 +383,11 @@ export function EmployeesDirectory({ employees }: { employees: EmployeeRow[] }) 
                           <button
                             type="button"
                             onClick={() => setDetails(e)}
-                            className={`block max-w-full truncate rounded text-left font-semibold text-slate-900 hover:text-blue-700 hover:underline ${focusRing}`}
+                            className={`block max-w-full truncate rounded text-left font-semibold text-slate-900 hover:text-green-800 hover:underline ${focusRing}`}
                             title={e.name}
                           >
                             {e.name}
                           </button>
-                          <p className="truncate text-xs text-slate-600">{subline || `Designation and ID ${NA}`}</p>
                         </div>
                       </div>
                     </td>
