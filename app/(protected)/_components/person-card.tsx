@@ -4,6 +4,7 @@ import { TagIcon, UserIcon } from "@/components/icons";
 // The "who you are" card used on Home (tap for My Profile) and at the top of My Profile:
 // a white card with blue layered waves in the top-left and bottom-right corners, big
 // initials, a divider, then name, designation and employee code · department · plant.
+// date: optional small text in the top-right corner on laptops (Home shows today's date).
 export function PersonCard({
   name,
   greeting,
@@ -12,6 +13,7 @@ export function PersonCard({
   department,
   site,
   href,
+  date,
 }: {
   name: string;
   greeting?: string;
@@ -20,6 +22,7 @@ export function PersonCard({
   department?: string | null;
   site?: string | null;
   href?: string;
+  date?: string;
 }) {
   const initials =
     name
@@ -34,6 +37,11 @@ export function PersonCard({
     <>
       <CardWaves className="pointer-events-none absolute left-0 top-0 h-16 w-36 sm:h-20 sm:w-52" />
       <CardWaves className="pointer-events-none absolute bottom-0 right-0 h-16 w-36 rotate-180 sm:h-20 sm:w-52" />
+      {date && (
+        <span className="absolute right-6 top-4 hidden text-xs text-slate-500 lg:block">
+          {date}
+        </span>
+      )}
       <span className="relative flex items-center gap-4 sm:gap-6">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xl font-bold text-blue-700 sm:h-24 sm:w-24 sm:text-3xl">
           {initials}

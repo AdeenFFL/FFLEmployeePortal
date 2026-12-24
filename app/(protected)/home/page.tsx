@@ -5,7 +5,6 @@ import { listOpenAssignments } from "@/lib/it/assets";
 import {
   AlertTriangleIcon,
   ArchiveIcon,
-  BarChartIcon,
   BookIcon,
   BuildingIcon,
   ChatIcon,
@@ -171,12 +170,6 @@ export default async function EmployeeHomePage() {
           permission: ["it.tickets.read", "it.onboarding.read"],
         },
         {
-          href: "/it/reports",
-          label: "Reports",
-          icon: BarChartIcon,
-          permission: "it.tickets.read",
-        },
-        {
           href: "/it/inventory",
           label: "Asset Register",
           icon: ArchiveIcon,
@@ -322,12 +315,36 @@ export default async function EmployeeHomePage() {
     },
   ];
 
+  // Greeting and date by Pakistan time (the server may run in another time zone).
+  const now = new Date();
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: "Asia/Karachi",
+    }).format(now),
+  );
+  const greeting =
+    hour >= 5 && hour < 12
+      ? "Good morning"
+      : hour >= 12 && hour < 17
+        ? "Good afternoon"
+        : "Good evening";
+  const today = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Karachi",
+  }).format(now);
+
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4 md:py-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 py-4 md:py-6 lg:max-w-none">
       {/* Who you are (tap for My Profile). */}
       <PersonCard
         href="/profile"
-        greeting="Welcome back"
+        greeting={greeting}
+        date={today}
         name={displayName}
         designation={profile?.designation}
         code={profile?.employee_code}
